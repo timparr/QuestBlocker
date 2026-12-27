@@ -150,8 +150,40 @@ local function IsValidTestReport(report)
     local timestamp, version, result = report:match("^(%d+) | ([^|]+) | (.+)$")
     if not timestamp or tonumber(timestamp) <= 0 or version == "" then return false end
     if result == "IN PROGRESS" then return true end
+    result = result:gsub(" | COMPLETE$", "")
     local passed, total = result:match("^(%d+)/(%d+) tests passed$")
     return passed ~= nil and tonumber(total) > 0 and tonumber(passed) <= tonumber(total)
+end
+
+local function IsValidUnitSuite(result)
+    if type(result) ~= "table" or type(result.reviewId) ~= "string" or result.reviewId == ""
+        or not IsInteger(result.passed) or result.passed < 0
+        or not IsInteger(result.total) or result.total < 1 or result.passed > result.total
+        or type(result.failures) ~= "table" or result.nextStepNumber ~= nil then
+        return false
+    end
+    local count = 0
+    for key, failure in pairs(result.failures) do
+        if not IsInteger(key) or key < 1 or type(failure) ~= "string" or failure == "" then
+            return false
+        end
+        count = count + 1
+    end
+    return count == #result.failures and count <= result.total - result.passed
+end
+
+local function ReportMalformedDiagnostic(field)
+    d("[" .. this.DisplayName .. "] Diagnostics releaseSuite." .. field
+        .. " is malformed; preserving it. Exit ESO, back up SavedVariables, and repair this field before retrying.")
+end
+
+local function EnsureEmptyDiagnosticTable(parent, field, name)
+    if parent[field] == nil then parent[field] = {} end
+    if type(parent[field]) ~= "table" or next(parent[field]) ~= nil then
+        ReportMalformedDiagnostic(name)
+        return false
+    end
+    return true
 end
 
 local function InitializeDiagnostics()
@@ -173,6 +205,31 @@ local function InitializeDiagnostics()
     if report ~= nil and not IsValidTestReport(report) then
         d("[" .. this.DisplayName .. "] The saved Release Test Suite report is malformed; replacing it.")
         diagnostics.releaseSuite.testReports = nil
+    end
+    local suite = diagnostics.releaseSuite
+    if suite.unitSuite ~= nil and not IsValidUnitSuite(suite.unitSuite) then
+        ReportMalformedDiagnostic("unitSuite")
+        return
+    end
+    if suite.testReportsReviewId ~= nil
+        and (type(suite.testReportsReviewId) ~= "string" or suite.testReportsReviewId == "") then
+        ReportMalformedDiagnostic("testReportsReviewId")
+        return
+    end
+    if suite.testReportsApiVersion ~= nil
+        and (not IsInteger(suite.testReportsApiVersion) or suite.testReportsApiVersion < 1) then
+        ReportMalformedDiagnostic("testReportsApiVersion")
+        return
+    end
+    if suite.testEntries == nil then suite.testEntries = {} end
+    if type(suite.testEntries) ~= "table" then
+        ReportMalformedDiagnostic("testEntries")
+        return
+    end
+    if not EnsureEmptyDiagnosticTable(suite.testEntries, "guidedTestLists", "testEntries.guidedTestLists")
+        or not EnsureEmptyDiagnosticTable(suite.testEntries, "uiTriggers", "testEntries.uiTriggers")
+        or not EnsureEmptyDiagnosticTable(suite, "guidedTestLists", "guidedTestLists") then
+        return
     end
     this.state.diagnostics = diagnostics
     this.state.diagnosticsReady = true
