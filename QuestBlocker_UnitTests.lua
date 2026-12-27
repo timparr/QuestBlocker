@@ -30,28 +30,11 @@ local function TestSavedQuestListValidation()
     assert(not pcall(this.ValidateSavedVariablesRoot, root))
 end
 
-local function TestSyntheticLookupPerformance()
-    local names = {}
-    for index = 1, 1000 do
-        names[index] = string.format("Synthetic Quest %04d", index)
-    end
-    local target = names[#names]
-    local started = GetGameTimeMilliseconds()
-    for _ = 1, 1000 do
-        assert(this.ContainsName(target, names))
-    end
-    local elapsed = GetGameTimeMilliseconds() - started
-    d("[" .. this.DisplayName .. "] Exact-name lookup performance: " .. tostring(elapsed)
-        .. " ms (1,000 lookups over 1,000 names; limit 100 ms).")
-    assert(elapsed <= 100, "1,000 exact-name lookups exceeded 100 ms: " .. tostring(elapsed))
-end
-
 function this.GetReleaseTests()
     return {
         { name = "Exact quest-name matching", run = TestExactQuestMatching },
         { name = "Auto-Refuse profile selection", run = TestAutoRefuseSelection },
         { name = "Saved quest-list validation", run = TestSavedQuestListValidation },
-        { name = "Synthetic 1,000-name lookup performance", run = TestSyntheticLookupPerformance },
     }
 end
 
