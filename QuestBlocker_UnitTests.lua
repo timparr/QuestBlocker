@@ -39,6 +39,8 @@ local function TestSyntheticLookupPerformance()
         assert(this.ContainsName(target, names))
     end
     local elapsed = GetGameTimeMilliseconds() - started
+    d("[" .. this.DisplayName .. "] Exact-name lookup performance: " .. tostring(elapsed)
+        .. " ms (1,000 lookups over 1,000 names; limit 100 ms).")
     assert(elapsed <= 100, "1,000 exact-name lookups exceeded 100 ms: " .. tostring(elapsed))
 end
 
