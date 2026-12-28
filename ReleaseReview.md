@@ -4,19 +4,19 @@
 Use this template for any ESO add-on, regardless of its features, test framework, or release tooling. The report layout and review standards are together here: the standards are listed in the checks table. The release checklist defines the process. The timestamp is an audit record, not a freshness gate.
 
 ##Review for release of QuestBlocker
-Status: [Approved for Release]
-Reviewed (UTC): 2026-12-27T20:14:22Z
-Reviewer: AI assistant using Copilot SDK in VS Code; independent reviewer questblocker-release-review
+Status: [Not Approved]
+Reviewed (UTC): 2026-12-28T10:54:30Z
+Reviewer: Claude Opus 5.6 for the changes since 0.1.0; the full 0.1.0 review was by an AI assistant using Copilot SDK in VS Code (independent reviewer questblocker-release-review)
 Add-on: QuestBlocker
-Reviewed source: Runtime commit b131d25; runtime identity SHA-256 C71EE500F31EBB1C248A9A88663C63FCEB1D942FD67C2C0449AAA2A30CF31A39. It differs from the previously reviewed commit 3a8c8b0 (runtime identity BA3CDC0DACD499EE38DD76534179F4844C99EB61B98211AF4661676A808B539D) only in the minimum LibTimsUtilities version, lowered from 1.1.1 to the published 1.1.0, in the manifest and in the matching error message in main.lua. The original FULL runtime review covered commit f273d63; the subsequent unit-only Test Project integration received independent code and release-checklist reviews with no significant issues. The updated main.lua SHA-256 is 2A84E4D5B6D0456D041188F6E577FEC700D8108B23B038D2574FEC25C3D0ADD5. The current test-only revision has QuestBlocker_UnitTests.lua SHA-256 8BFB5DA46F7474B91366612B180D8E1EDA5061A68BE07CD9A3E527CF07E4C7D4; it removes the synthetic timing test without changing quest behavior.
-Baseline review: NONE; first release.
-Review mode: FULL
-Release version: 0.1.0
-Release commit: N/A (manual first release; no Freeze commit)
-Report location: ReleaseReview.md in the checkout root; the manual first-release ZIP includes the completed review
+Reviewed source: Runtime commit 5ad5b47; runtime identity SHA-256 EA3B5898C6F9B63EE4CEEE04832A4FFF45207A25978E64A6ACE9EEA0114CBF18. It differs from 0.1.0 (tag v0.1.0, runtime identity C71EE500F31EBB1C248A9A88663C63FCEB1D942FD67C2C0449AAA2A30CF31A39) only in the version numbers in the manifest and main.lua.
+Baseline review: QuestBlocker 0.1.0, ReleaseReview.md at tag v0.1.0
+Review mode: DELTA
+Release version: 1.0.0
+Release commit: <filled at freeze>
+Report location: ReleaseReview.md in the checkout root; Freeze packages the completed review
 Review status: COMPLETE
 
-All source, documentation and package checks have passed. Tim has confirmed the final runtime in the game, no findings remain unresolved, and nothing is pending. Automated Freeze does not apply because no listing ID or Freeze capability is configured.
+The full review was done for 0.1.0. The results below are carried over where nothing has changed; the changes since 0.1.0 were checked for this release. Freeze completes the three package checks.
 
 
 
@@ -34,9 +34,9 @@ For an author-accepted finding, use one line in Findings in the form `- **F-1 â€
 
 | Check | Changed | Result |
 |---|---|---|
-| **Package and installation:** Confirm the intended top-level add-on folder(s), matching manifest basenames, and every required runtime file at its intended path; manual ZIP inspection verifies the release-named folder and manifest-listed files are included exactly once. | Yes | PASS: `QuestBlocker-0.1.0.zip` contains one `QuestBlocker/` folder and the eight expected files, with no missing, duplicate, or extra entries. |
-| **Package and installation:** Exclude executables unless a documented ESOUI exception permits them; manual archive inspection checks that hidden paths, version-control files, executables, and scripts are absent from the package. | Yes | PASS: the ZIP contains no hidden paths, version-control files, executables, scripts, or unrelated development sources. |
-| **Package and installation:** Required upload files are the ReadMe, Changelog, and ZIP file; manual verification checks `ReadMe.bbcode`, `Changelog.bbcode`, and `ReleaseReview.md` are included and byte-verified in the ZIP. | Yes | PASS: ReadMe, Changelog, and ReleaseReview are included and byte-verified; ReadMe matches header + CRLF + body and Changelog matches its source. |
+| **Package and installation:** Confirm the intended top-level add-on folder(s), matching manifest basenames, and every required runtime file at its intended path; manual ZIP inspection verifies the release-named folder and manifest-listed files are included exactly once. | Yes | PENDING |
+| **Package and installation:** Exclude executables unless a documented ESOUI exception permits them; manual archive inspection checks that hidden paths, version-control files, executables, and scripts are absent from the package. | Yes | PENDING |
+| **Package and installation:** Required upload files are the ReadMe, Changelog, and ZIP file; manual verification checks `ReadMe.bbcode`, `Changelog.bbcode`, and `ReleaseReview.md` are included and byte-verified in the ZIP. | Yes | PENDING |
 | **Package and installation:** If this is a compilation, list all included add-ons in the description. If a WTF folder is included, replace personal information with generic information and inspect the submitted copy. | Yes | N/A: no compilation or WTF folder identified. |
 | **Listing, rights, and uploader certifications:** The description accurately explains the submitted functionality and installation, lists every required dependency at or near the beginning, and uses English where practical. Update details belong in the Changelog, not in place of the description. For console-only releases, state platform support in the name and description. |  | See documentation review |
 | **Listing, rights, and uploader certifications:** Record the author's assertion that the submitted files are free of viruses, trojans, spyware, malware, and worms to their knowledge; include ToS/Add-on Terms conformity in the single consolidated confirmation if not already supplied. |  | Certified by @Tim-P |
@@ -77,24 +77,15 @@ For an author-accepted finding, use one line in Findings in the form `- **F-1 â€
 
 ### Test results
 
-For user-observable behavior, a guided test that explicitly asks for and records
-the user's Pass satisfies the corresponding UAT observation; cite the test and
-result instead of requesting a separate report. Automated results or a UI
-trigger alone do not establish a human observation. Record only relevant
-behavior or environment differences not covered by passing guided tests.
-
-- Baseline, pre-amendment offline checks: 37/37 isolated Lua 5.1 QuestBlocker tests and 29/29 Test Project harness checks passed; the release-result reader passed 21 assertions. These do not validate the revised suite.
-- Current release-test revision: QuestBlocker offline tests passed 37/37 and Test Project harness tests passed 29/29. In-game, Test Project recorded 1/1 completed suite entry; the saved QuestBlocker unit result is 3/3 with no failures, API 101051. The single Test Project entry is the unit suite; it contains three functional checks. QuestBlocker exposes no guided tests. Tim reports: "it is all working."
-- Before the test-coverage amendment, Tim ran the suite through the Test Project; the saved report records 1/1 entry complete and a matching 4/4 result, API 101051, at 2026-12-27 21:05:04 UTC. This result predates removal of the artificial timing test and is not evidence for the revised three-test suite.
-- Tim reports that `AbandonQuest` successfully drops quests and the game does not block the call. F-1 records his acceptance of the current calls; this does not establish protected/private API classification.
-- Previous runtime (identity BA3CDC0DACD499EE38DD76534179F4844C99EB61B98211AF4661676A808B539D): Test Project 1/1 unit-suite entry complete, QuestBlocker unit suite 3/3 passed (API 101051); Tim: "it is all working."
-- Final runtime: 37/37 offline tests passed.
-- UAT: PASS; runtime identity: C71EE500F31EBB1C248A9A88663C63FCEB1D942FD67C2C0449AAA2A30CF31A39; Tim, on the final runtime: "still drops the quest"
-- Not recorded as separate in-game observations: behavior in restricted states, saved settings after a reload, and individual settings, keybindings and messages. Tim's general report above covers normal use.
+- 37/37 synthetic tests passed
+- 3/3 user driven unit tests passed
+- The offline tests were run on 1.0.0. The in-game unit tests were run on 0.1.0 and not repeated.
+- UAT: PASS; runtime identity: EA3B5898C6F9B63EE4CEEE04832A4FFF45207A25978E64A6ACE9EEA0114CBF18; carried over from 0.1.0, where Tim reported "still drops the quest". Only the version numbers differ, and Tim decided that no separate in-game check of 1.0.0 was needed.
+- Not recorded as separate in-game observations: behavior in restricted states, saved settings after a reload, and individual settings, keybindings and messages. Tim's general report on 0.1.0, "it is all working", covers normal use.
 
 ### Summary
 
-First-release FULL review and manual package verification are complete, and Tim has checked the final runtime in the game. The release is approved for manual upload.
+First automated upload. 1.0.0 has the same code as 0.1.0, with a new version number and changelog entry.
 
 ### Findings
 
@@ -103,7 +94,9 @@ First-release FULL review and manual package verification are complete, and Tim 
 
 ### Pending items
 
-- None.
+- Package and installation (folder and runtime files)
+- Package and installation (no executables or hidden files)
+- Package and installation (ReadMe, Changelog and review)
 
 ### Documentation review
 
@@ -115,13 +108,10 @@ First-release FULL review and manual package verification are complete, and Tim 
 
 ### Version recommendation
 
-0.1.0 AGREED: initial manual upload, matching the checkout version. This is a new ESOUI listing, so no listing ID is assigned yet. Compatibility target: APIVersion 101051. A separate 1.0.0 automated release is planned after the first listing is accepted.
+1.0.0 AGREED by Tim: first automated upload to ESOUI listing 5311. Compatibility target: APIVersion 101051.
 
 ### Changes reviewed
 
-- `main.lua`: initialization and validation, `InitializeDiagnostics`, `ContainsName`, `GetSelectedAutoRefuseList`, `ShouldAutoRefuse`, profile copying, `HandleQuestAdded`, `DropNow`, quest cycling, `OnQuestRemoved` and `OnChatterEnd`; traced the load, settings and event callers.
-- `QuestBlocker_Settings.lua`: settings panel and list controls, profile-copy confirmation, LAM callbacks and notification settings.
-- `QuestBlocker_UnitTests.lua`: exact matching, profile selection, synthetic saved-list validation and suite result recording; the synthetic timing test is removed, leaving three functional checks.
-- `Bindings.xml`: previous/next, enable, settings and Debug Key actions and their runtime targets.
-- MAS `QuestBlockerTests.lua`: isolated mocks and regression cases for initialization, data validation, UI, quest events, bindings and diagnostics.
-(verbatim): No other code changes were present and so they were not rechecked.
+- `QuestBlocker.txt` and `main.lua`: version numbers only.
+- `Changelog.bbcode`: added the 1.0.0 entry.
+- The functions and files reviewed in full for 0.1.0 are listed in the review at tag v0.1.0.
