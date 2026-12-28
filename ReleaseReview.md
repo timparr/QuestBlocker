@@ -4,11 +4,11 @@
 Use this template for any ESO add-on, regardless of its features, test framework, or release tooling. The report layout and review standards are together here: the standards are listed in the checks table. The release checklist defines the process. The timestamp is an audit record, not a freshness gate.
 
 ##Review for release of QuestBlocker
-Status: [Approved for Release]
+Status: [Not Approved]
 Reviewed (UTC): 2026-12-27T20:14:22Z
 Reviewer: AI assistant using Copilot SDK in VS Code; independent reviewer questblocker-release-review
 Add-on: QuestBlocker
-Reviewed source: Runtime commit 3a8c8b0; runtime identity SHA-256 BA3CDC0DACD499EE38DD76534179F4844C99EB61B98211AF4661676A808B539D. The original FULL runtime review covered commit f273d63; the subsequent unit-only Test Project integration received independent code and release-checklist reviews with no significant issues. The updated main.lua SHA-256 is A98677372525197BD161BC0AFD8C6592647B2F834A4038F6C8ECAD50B38C82CD. The current test-only revision has QuestBlocker_UnitTests.lua SHA-256 8BFB5DA46F7474B91366612B180D8E1EDA5061A68BE07CD9A3E527CF07E4C7D4; it removes the synthetic timing test without changing quest behavior.
+Reviewed source: Runtime commit b131d25; runtime identity SHA-256 C71EE500F31EBB1C248A9A88663C63FCEB1D942FD67C2C0449AAA2A30CF31A39. It differs from the previously reviewed commit 3a8c8b0 (runtime identity BA3CDC0DACD499EE38DD76534179F4844C99EB61B98211AF4661676A808B539D) only in the minimum LibTimsUtilities version, lowered from 1.1.1 to the published 1.1.0, in the manifest and in the matching error message in main.lua. The original FULL runtime review covered commit f273d63; the subsequent unit-only Test Project integration received independent code and release-checklist reviews with no significant issues. The updated main.lua SHA-256 is 2A84E4D5B6D0456D041188F6E577FEC700D8108B23B038D2574FEC25C3D0ADD5. The current test-only revision has QuestBlocker_UnitTests.lua SHA-256 8BFB5DA46F7474B91366612B180D8E1EDA5061A68BE07CD9A3E527CF07E4C7D4; it removes the synthetic timing test without changing quest behavior.
 Baseline review: NONE; first release.
 Review mode: FULL
 Release version: 0.1.0
@@ -16,7 +16,7 @@ Release commit: N/A (manual first release; no Freeze commit)
 Report location: ReleaseReview.md in the checkout root; the manual first-release ZIP includes the completed review
 Review status: COMPLETE
 
-This manual first-release review is approved after all checks passed, no findings remain unresolved, and Pending items is `- None.`. UAT and the author's release approval are recorded above. Automated Freeze does not apply because no listing ID or Freeze capability is configured.
+All source, documentation and package checks have passed. The review is approved once Tim has confirmed the final runtime in the game; see Pending items. Automated Freeze does not apply because no listing ID or Freeze capability is configured.
 
 
 
@@ -56,11 +56,11 @@ For an author-accepted finding, use one line in Findings in the form `- **F-1 â€
 | **Manifest and dependencies:** Use `.txt` for PC-only or `.addon` for console support, not both for the same add-on. The UTF-8 manifest has no BOM. Every line is at most 301 bytes; comment lines must also stay within 1,024 characters (the stricter byte limit still applies). | Yes | PASS: .txt, no BOM, maximum line 71 bytes. |
 | **Manifest and dependencies:** Require `Title`, positive-integer `AddOnVersion`, `APIVersion` (one or two integer values), and the ESOUI/Minion `Version`. Directives use `## Name: value`; repeated directives are used only where supported. Required dependencies use space-separated `Name>=integer` entries; optional dependencies must not become required. | Yes | PASS: manifest declares required directives and dependency minimums. |
 | **Manifest and dependencies:** Resolve every manifest/XML include relative to its containing file, confirm existence and intended load order, and inspect any variable expansion or special-folder usage. Assess platform-specific directives if present. | Yes | PASS: listed runtime files exist; binding functions resolve after load. |
-| **Manifest and dependencies:** Check the manifest's `APIVersion` and dependency declarations against available source/local evidence. Record runtime API and installed-dependency versions during the step 8 checkout test round when available. Do not claim a runtime version was observed without evidence or infer newest published versions from local files. | Yes | PASS: saved Test Project report records runtime API 101051; QuestBlocker requires LibAddonMenu-2.0>=43 and LibTimsUtilities>=10101; installed manifests declare LAM AddOnVersion 43 and LibTimsUtilities AddOnVersion 10101. |
-| **Manifest and dependencies:** Check dependency minimums and relevant fixes or obsolete bundled-library/LibStub patterns from available evidence. Mark N/A if there are no dependencies. | Yes | PASS: installed dependency declarations meet minimums; actual load remains pending above. |
+| **Manifest and dependencies:** Check the manifest's `APIVersion` and dependency declarations against available source/local evidence. Record runtime API and installed-dependency versions during the step 8 checkout test round when available. Do not claim a runtime version was observed without evidence or infer newest published versions from local files. | Yes | PASS: saved Test Project report records runtime API 101051; QuestBlocker requires LibAddonMenu-2.0>=43 and LibTimsUtilities>=10100, the version published on ESOUI. The library functions it uses, `RegisterAddon` and `UserWarning`, are in `Messages.lua`, which is unchanged between library versions 1.1.0 and 1.1.1. Installed manifests declare LAM AddOnVersion 43 and LibTimsUtilities AddOnVersion 10101. |
+| **Manifest and dependencies:** Check dependency minimums and relevant fixes or obsolete bundled-library/LibStub patterns from available evidence. Mark N/A if there are no dependencies. | Yes | PASS: installed dependency declarations meet minimums. |
 | **Manifest and dependencies:** For optional dependencies, inspect absence guards. Test loading during checkout UAT when needed and record it. Mark N/A if there are no optional dependencies. | Yes | N/A: no optional dependencies declared. |
 | **Test discovery and coverage:** Identify existing test coverage relevant to changed or specifically risky behavior, and distinguish real implementation coverage from mocks or mirrored expectations. Tests are supplementary evidence; do not require execution of unrelated tests or a new suite just to satisfy this checklist. | Yes | PASS: the revised suite has three functional tests; QuestBlocker offline tests passed 37/37. The Test Project harness passed 29/29. In-game execution is recorded separately under UAT. No protected-status test is required. |
-| **Test discovery and coverage:** Note significant gaps or environmental limits that affect the review, and explain what source/integration paths were inspected instead. Recommend new tests only where justified by risk, not merely to satisfy a fixed checklist. | Yes | PASS: source and tests inspected; mocks do not prove real event timing, UI or persistence. UAT remains pending. |
+| **Test discovery and coverage:** Note significant gaps or environmental limits that affect the review, and explain what source/integration paths were inspected instead. Recommend new tests only where justified by risk, not merely to satisfy a fixed checklist. | Yes | PASS: source and tests inspected; mocks do not prove real event timing, UI or persistence. |
 | **Testing contract:** Assess the add-on against the [testing contract and review checklist](../ReviewTestingContract.md) and record the result and supporting evidence. | Yes | PASS: the revised three-test unit suite and provider round trip passed offline; the no-benchmark decision and bounded-work rationale are recorded and independently agreed. |
 | **Initialization, naming, and saved data:** Prefer locals and one prefixed add-on global table; prefix necessary saved-variable, control, binding, scene, dialog, and event namespace names. Explain necessary global exceptions and material maintainability concerns. | Yes | PASS: addon, saved variables, bindings, controls and event namespace are prefixed. |
 | **Initialization, naming, and saved data:** Initialize saved variables only after the matching `EVENT_ADD_ON_LOADED`, check the add-on name, and unregister completed initialization callbacks. Use supported saved-variable wrappers, appropriate account/character-ID scope, and an intentional NA/EU sharing policy. | Yes | PASS: Tim confirms NA/EU sharing is intended. QuestBlocker uses the default non-server-specific SavedVariables namespace for account-wide and character-ID data; character settings remain keyed per character ID. ESOUI author discussion confirms NA and EU use the same `live\\SavedVariables` store ([source](https://www.esoui.com/forums/showthread.php?t=7648)). Initialization checks and unregisters the load event before constructors. |
@@ -87,30 +87,23 @@ behavior or environment differences not covered by passing guided tests.
 - Current release-test revision: QuestBlocker offline tests passed 37/37 and Test Project harness tests passed 29/29. In-game, Test Project recorded 1/1 completed suite entry; the saved QuestBlocker unit result is 3/3 with no failures, API 101051. The single Test Project entry is the unit suite; it contains three functional checks. QuestBlocker exposes no guided tests. Tim reports: "it is all working."
 - Before the test-coverage amendment, Tim ran the suite through the Test Project; the saved report records 1/1 entry complete and a matching 4/4 result, API 101051, at 2026-12-27 21:05:04 UTC. This result predates removal of the artificial timing test and is not evidence for the revised three-test suite.
 - Tim reports that `AbandonQuest` successfully drops quests and the game does not block the call. F-1 records his acceptance of the current calls; this does not establish protected/private API classification.
-- UAT: PASS; runtime identity: BA3CDC0DACD499EE38DD76534179F4844C99EB61B98211AF4661676A808B539D; Test Project: 1/1 unit-suite entry complete, QuestBlocker unit suite 3/3 passed (API 101051); Tim: "it is all working."
-
-After step 8 UAT passes, replace `PENDING` with `PASS` and retain this exact one-line format.
--
+- Previous runtime (identity BA3CDC0DACD499EE38DD76534179F4844C99EB61B98211AF4661676A808B539D): Test Project 1/1 unit-suite entry complete, QuestBlocker unit suite 3/3 passed (API 101051); Tim: "it is all working."
+- Final runtime: 37/37 offline tests passed.
+- UAT: PENDING; runtime identity: C71EE500F31EBB1C248A9A88663C63FCEB1D942FD67C2C0449AAA2A30CF31A39
+- Not recorded as separate in-game observations: behavior in restricted states, saved settings after a reload, and individual settings, keybindings and messages. Tim's general report above covers normal use.
 
 ### Summary
 
-First-release FULL review and manual package verification are complete; the release is approved for manual upload.
+First-release FULL review and manual package verification are complete. Tim's in-game check of the final runtime is the only item outstanding.
 
 ### Findings
 
 - **F-1 â€” ACCEPTED BY AUTHOR.** @Tim-P accepted for 0.1.0 [review]: Tim reports that direct `AbandonQuest` calls successfully drop quests and the game does not block them. No protected-status test is required. This acceptance does not claim `IsProtectedFunction` returns false or establish private/public API classification.
-- Three independently reviewed corrections addressed the immediate non-abandonable-quest path, malformed suite-result recovery, and missing synthetic in-game coverage. The subsequent Test Project integration passed independent code and release-checklist reviews; remaining in-game observations are pending.
+- Three independently reviewed corrections addressed the immediate non-abandonable-quest path, malformed suite-result recovery, and missing synthetic in-game coverage. The subsequent Test Project integration passed independent code and release-checklist reviews.
 
 ### Pending items
 
-- None.
-- Supported functionality: restricted-state behavior awaits in-game evidence.
-- Manifest and dependencies: loaded dependency versions await UAT.
-- Test discovery and coverage: remove the artificial timing test, then rerun and review the revised three-test suite.
-- Initialization, naming, and saved data: real reload/profile persistence awaits UAT.
-- Core behavior and correctness: broader in-game behavior and recovery await UAT; Tim's observed successful `AbandonQuest` calls are recorded under accepted F-1.
-- Events and lifecycle: actual quest and chatter event delivery awaits UAT.
-- User interface and configuration: settings, keybindings and rendered messages await human UAT.
+- UAT: Tim confirms in the game that the final runtime loads and drops a quest.
 
 ### Documentation review
 
