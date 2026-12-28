@@ -2,8 +2,8 @@
 ## Title: QuestBlocker - Auto-Abandon Unwanted Quests
 ## Description: Quest management utilities.
 ## Author: @Tim-P
-## Version: 1.0.0
-## AddOnVersion: 10000
+## Version: 1.0.1
+## AddOnVersion: 10001
 ## SavedVariables: QuestBlocker_SavedVariables QuestBlocker_Diagnostics
 ## DependsOn: LibAddonMenu-2.0>=43 LibTimsUtilities>=10100
 
