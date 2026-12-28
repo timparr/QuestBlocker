@@ -4,7 +4,7 @@
 Use this template for any ESO add-on, regardless of its features, test framework, or release tooling. The report layout and review standards are together here: the standards are listed in the checks table. The release checklist defines the process. The timestamp is an audit record, not a freshness gate.
 
 ##Review for release of QuestBlocker
-Status: [Not Approved]
+Status: [Approved for Release]
 Reviewed (UTC): 2026-12-28T10:54:30Z
 Reviewer: Claude Opus 5.6 for the changes since 0.1.0; the full 0.1.0 review was by an AI assistant using Copilot SDK in VS Code (independent reviewer questblocker-release-review)
 Add-on: QuestBlocker
@@ -12,7 +12,7 @@ Reviewed source: Runtime commit 5ad5b47; runtime identity SHA-256 EA3B5898C6F9B6
 Baseline review: QuestBlocker 0.1.0, ReleaseReview.md at tag v0.1.0
 Review mode: DELTA
 Release version: 1.0.0
-Release commit: <filled at freeze>
+Release commit: 435c01b8efe571b74d7b8d15e9f30e4648e8a5ce
 Report location: ReleaseReview.md in the checkout root; Freeze packages the completed review
 Review status: COMPLETE
 
@@ -34,9 +34,9 @@ For an author-accepted finding, use one line in Findings in the form `- **F-1 â€
 
 | Check | Changed | Result |
 |---|---|---|
-| **Package and installation:** Confirm the intended top-level add-on folder(s), matching manifest basenames, and every required runtime file at its intended path; manual ZIP inspection verifies the release-named folder and manifest-listed files are included exactly once. | Yes | PENDING |
-| **Package and installation:** Exclude executables unless a documented ESOUI exception permits them; manual archive inspection checks that hidden paths, version-control files, executables, and scripts are absent from the package. | Yes | PENDING |
-| **Package and installation:** Required upload files are the ReadMe, Changelog, and ZIP file; manual verification checks `ReadMe.bbcode`, `Changelog.bbcode`, and `ReleaseReview.md` are included and byte-verified in the ZIP. | Yes | PENDING |
+| **Package and installation:** Confirm the intended top-level add-on folder(s), matching manifest basenames, and every required runtime file at its intended path; manual ZIP inspection verifies the release-named folder and manifest-listed files are included exactly once. | Yes | PASS: Freeze verified the single QuestBlocker/ folder and required runtime files. |
+| **Package and installation:** Exclude executables unless a documented ESOUI exception permits them; manual archive inspection checks that hidden paths, version-control files, executables, and scripts are absent from the package. | Yes | PASS: Freeze verified hidden paths, version-control files, executables, scripts, and unrelated files are absent. |
+| **Package and installation:** Required upload files are the ReadMe, Changelog, and ZIP file; manual verification checks `ReadMe.bbcode`, `Changelog.bbcode`, and `ReleaseReview.md` are included and byte-verified in the ZIP. | Yes | PASS: Freeze verified ReadMe.bbcode, Changelog.bbcode, and ReleaseReview.md are present and byte-verified. |
 | **Package and installation:** If this is a compilation, list all included add-ons in the description. If a WTF folder is included, replace personal information with generic information and inspect the submitted copy. | Yes | N/A: no compilation or WTF folder identified. |
 | **Listing, rights, and uploader certifications:** The description accurately explains the submitted functionality and installation, lists every required dependency at or near the beginning, and uses English where practical. Update details belong in the Changelog, not in place of the description. For console-only releases, state platform support in the name and description. |  | See documentation review |
 | **Listing, rights, and uploader certifications:** Record the author's assertion that the submitted files are free of viruses, trojans, spyware, malware, and worms to their knowledge; include ToS/Add-on Terms conformity in the single consolidated confirmation if not already supplied. |  | Certified by @Tim-P |
@@ -87,17 +87,16 @@ For an author-accepted finding, use one line in Findings in the form `- **F-1 â€
 
 First automated upload. 1.0.0 has the same code as 0.1.0, with a new version number and changelog entry.
 
-### Findings
+
+Final package verification passed.### Findings
 
 - **F-1 â€” ACCEPTED BY AUTHOR.** @Tim-P accepted for 0.1.0 [review]: Tim reports that direct `AbandonQuest` calls successfully drop quests and the game does not block them. No protected-status test is required. This acceptance does not claim `IsProtectedFunction` returns false or establish private/public API classification.
 - Three independently reviewed corrections addressed the immediate non-abandonable-quest path, malformed suite-result recovery, and missing synthetic in-game coverage. The subsequent Test Project integration passed independent code and release-checklist reviews.
 
 ### Pending items
 
-- Package and installation (folder and runtime files)
-- Package and installation (no executables or hidden files)
-- Package and installation (ReadMe, Changelog and review)
 
+- None.
 ### Documentation review
 
 | Document | Check | Result |
