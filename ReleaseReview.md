@@ -4,7 +4,7 @@
 Use this template for any ESO add-on, regardless of its features, test framework, or release tooling. The report layout and review standards are together here: the standards are listed in the checks table. The release checklist defines the process. The timestamp is an audit record, not a freshness gate.
 
 ##Review for release of QuestBlocker
-Status: [Not Approved]
+Status: [Approved for Release]
 Reviewed (UTC): 2026-12-27T20:14:22Z
 Reviewer: AI assistant using Copilot SDK in VS Code; independent reviewer questblocker-release-review
 Add-on: QuestBlocker
@@ -16,7 +16,7 @@ Release commit: N/A (manual first release; no Freeze commit)
 Report location: ReleaseReview.md in the checkout root; the manual first-release ZIP includes the completed review
 Review status: COMPLETE
 
-All source, documentation and package checks have passed. The review is approved once Tim has confirmed the final runtime in the game; see Pending items. Automated Freeze does not apply because no listing ID or Freeze capability is configured.
+All source, documentation and package checks have passed. Tim has confirmed the final runtime in the game, no findings remain unresolved, and nothing is pending. Automated Freeze does not apply because no listing ID or Freeze capability is configured.
 
 
 
@@ -89,12 +89,12 @@ behavior or environment differences not covered by passing guided tests.
 - Tim reports that `AbandonQuest` successfully drops quests and the game does not block the call. F-1 records his acceptance of the current calls; this does not establish protected/private API classification.
 - Previous runtime (identity BA3CDC0DACD499EE38DD76534179F4844C99EB61B98211AF4661676A808B539D): Test Project 1/1 unit-suite entry complete, QuestBlocker unit suite 3/3 passed (API 101051); Tim: "it is all working."
 - Final runtime: 37/37 offline tests passed.
-- UAT: PENDING; runtime identity: C71EE500F31EBB1C248A9A88663C63FCEB1D942FD67C2C0449AAA2A30CF31A39
+- UAT: PASS; runtime identity: C71EE500F31EBB1C248A9A88663C63FCEB1D942FD67C2C0449AAA2A30CF31A39; Tim, on the final runtime: "still drops the quest"
 - Not recorded as separate in-game observations: behavior in restricted states, saved settings after a reload, and individual settings, keybindings and messages. Tim's general report above covers normal use.
 
 ### Summary
 
-First-release FULL review and manual package verification are complete. Tim's in-game check of the final runtime is the only item outstanding.
+First-release FULL review and manual package verification are complete, and Tim has checked the final runtime in the game. The release is approved for manual upload.
 
 ### Findings
 
@@ -103,7 +103,7 @@ First-release FULL review and manual package verification are complete. Tim's in
 
 ### Pending items
 
-- UAT: Tim confirms in the game that the final runtime loads and drops a quest.
+- None.
 
 ### Documentation review
 
