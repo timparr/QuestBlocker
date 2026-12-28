@@ -2,7 +2,7 @@ QuestBlocker = {
     Name = "QuestBlocker",
     DisplayName = "QuestBlocker",
     SettingsName = "QuestBlocker_SavedVariables",
-    Version = "0.1.0",
+    Version = "1.0.0",
 }
 local this = QuestBlocker
 
