@@ -236,7 +236,7 @@ local function InitializeDiagnostics()
 end
 
 local function ValidateDependencies()
-    assert(type(LibTimsUtilities) == "table", "LibTimsUtilities>=10101 did not load")
+    assert(type(LibTimsUtilities) == "table", "LibTimsUtilities>=10100 did not load")
     assert(type(LibTimsUtilities.RegisterAddon) == "function", "LibTimsUtilities.RegisterAddon is unavailable")
     assert(type(LibTimsUtilities.UserWarning) == "function", "LibTimsUtilities.UserWarning is unavailable")
     assert(type(LibAddonMenu2) == "table", "LibAddonMenu-2.0>=43 did not load")

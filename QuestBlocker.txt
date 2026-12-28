@@ -5,7 +5,7 @@
 ## Version: 0.1.0
 ## AddOnVersion: 100
 ## SavedVariables: QuestBlocker_SavedVariables QuestBlocker_Diagnostics
-## DependsOn: LibAddonMenu-2.0>=43 LibTimsUtilities>=10101
+## DependsOn: LibAddonMenu-2.0>=43 LibTimsUtilities>=10100
 
 Bindings.xml
 main.lua
