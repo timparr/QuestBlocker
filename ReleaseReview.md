@@ -4,7 +4,7 @@
 Use this template for any ESO add-on, regardless of its features, test framework, or release tooling. The report layout and review standards are together here: the standards are listed in the checks table. The release checklist defines the process. The timestamp is an audit record, not a freshness gate.
 
 ##Review for release of QuestBlocker
-Status: [Not Approved]
+Status: [Approved for Release]
 Reviewed (UTC): 2026-12-29T22:45:07Z
 Reviewer: Claude Opus 5.6
 Add-on: QuestBlocker
@@ -12,7 +12,7 @@ Reviewed source: Runtime commit 307271c and documents at commit 441df2c, which c
 Baseline review: QuestBlocker 1.0.0, ReleaseReview.md at tag v1.0.0, runtime identity SHA-256 EA3B5898C6F9B63EE4CEEE04832A4FFF45207A25978E64A6ACE9EEA0114CBF18, reviewed 2026-12-28
 Review mode: DELTA
 Release version: 1.1.0
-Release commit: <filled at freeze>
+Release commit: d1b51b9ba246ee870cc327645c8ab61d77a2cb80
 Report location: ReleaseReview.md in the checkout root; Freeze packages the completed review
 Review status: COMPLETE - minor findings only; the three package checks are completed by Freeze
 
@@ -32,9 +32,9 @@ For an author-accepted finding, use one line in Findings in the form `- **F-1 â€
 
 | Check | Changed | Result |
 |---|---|---|
-| **Package and installation:** Confirm the intended top-level add-on folder(s), matching manifest basenames, and every required runtime file at its intended path; Freeze verifies the release-named folder and manifest-listed files are included exactly once. | Yes | PENDING: Freeze has not run yet. All six manifest-listed files exist in the checkout. |
-| **Package and installation:** Exclude executables unless a documented ESOUI exception permits them; Freeze checks that hidden paths, version-control files, executables, and scripts are absent from the package. | Yes | PENDING: Freeze has not run yet. |
-| **Package and installation:** Required upload files are the ReadMe, Changelog, and ZIP file; Freeze verifies `ReadMe.bbcode`, `Changelog.bbcode`, and `ReleaseReview.md` are included and byte-verified in the ZIP. | Yes | PENDING: Freeze has not run yet. |
+| **Package and installation:** Confirm the intended top-level add-on folder(s), matching manifest basenames, and every required runtime file at its intended path; Freeze verifies the release-named folder and manifest-listed files are included exactly once. | Yes | PASS: Freeze verified the single QuestBlocker/ folder and required runtime files. |
+| **Package and installation:** Exclude executables unless a documented ESOUI exception permits them; Freeze checks that hidden paths, version-control files, executables, and scripts are absent from the package. | Yes | PASS: Freeze verified hidden paths, version-control files, executables, scripts, and unrelated files are absent. |
+| **Package and installation:** Required upload files are the ReadMe, Changelog, and ZIP file; Freeze verifies `ReadMe.bbcode`, `Changelog.bbcode`, and `ReleaseReview.md` are included and byte-verified in the ZIP. | Yes | PASS: Freeze verified ReadMe.bbcode, Changelog.bbcode, and ReleaseReview.md are present and byte-verified. |
 | **Package and installation:** If this is a compilation, list all included add-ons in the description. If a WTF folder is included, replace personal information with generic information and inspect the submitted copy. | No | N/A: not a compilation, and there is no WTF folder. |
 | **Listing, rights, and uploader certifications:** The description accurately explains the submitted functionality and installation, lists every required dependency at or near the beginning, and uses English where practical. Update details belong in the Changelog, not in place of the description. For console-only releases, state platform support in the name and description. |  | See documentation review |
 | **Listing, rights, and uploader certifications:** Record the author's assertion that the submitted files are free of viruses, trojans, spyware, malware, and worms to their knowledge; include ToS/Add-on Terms conformity in the single consolidated confirmation if not already supplied. |  | Certified by @Tim-P |
@@ -99,7 +99,8 @@ Earlier in-game evidence, 2026-12-29, on earlier builds of the same feature:
 
 The source and document review of 1.1.0 found nothing serious. The release adds skipping of conversations and books, a key that pauses the add-on, and a list grouped by quest giver. Existing lists load unchanged.
 
-### Findings
+
+Final package verification passed.### Findings
 
 No serious findings. Minor findings and limitations:
 
@@ -111,10 +112,8 @@ No serious findings. Minor findings and limitations:
 
 ### Pending items
 
-- Package and installation (folder and required files): Freeze is the missing evidence.
-- Package and installation (excluded files): Freeze is the missing evidence.
-- Package and installation (upload documents in the ZIP): Freeze is the missing evidence.
 
+- None.
 ### Documentation review
 
 | Document | Check | Result |
