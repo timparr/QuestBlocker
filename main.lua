@@ -564,7 +564,7 @@ function this.HandleQuestAdded(_, journalIndex, eventQuestName)
     this.Conversations.OnJournalChanged()
     this.Conversations.LearnGiver(journalName)
     if this.ShouldAutoRefuse(journalName, this.state.accountWide, this.state.character)
-        and not this.Conversations.IsKeepingQuests() then
+        and not this.Conversations.IsPaused() then
         if this.state.conversation ~= nil then
             this.state.pendingDrops[journalIndex] = journalName
         elseif not CanAbandonJournalQuest(journalIndex) then

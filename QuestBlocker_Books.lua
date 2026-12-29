@@ -31,7 +31,7 @@ end
 local function OnShowBook(_, title, body, medium, isTitleShown, bookId)
     this.state.skippedBook = nil
     local now = GetGameTimeMilliseconds()
-    if this.IsPauseKeyDown() or books.IsQuestBook(GetCurrentMode(), now, this.state.questMovedAt) then return end
+    if this.Conversations.IsPaused() or books.IsQuestBook(GetCurrentMode(), now, this.state.questMovedAt) then return end
     this.state.skippedBook = {
         title = title, body = body, medium = medium, isTitleShown = isTitleShown, bookId = bookId, openedAt = now,
     }
@@ -44,7 +44,12 @@ local function OnHideBook()
     -- The game itself closes only the keyboard window here.
     SCENE_MANAGER:Hide("gamepad_loreReaderDefault")
     book.isClosed = true
-    if book.isQuestBook then Reopen(book) end
+    -- The game might handle this event after us, so the book is shown again once every handler has run.
+    if book.isQuestBook then
+        zo_callLater(function()
+            if this.state.skippedBook == book then Reopen(book) end
+        end, 0)
+    end
 end
 
 local function OnQuestMoved()

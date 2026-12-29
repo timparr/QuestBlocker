@@ -64,8 +64,9 @@ function conversations.OnEnded()
     this.state.conversation = nil
 end
 
--- Whether a listed quest that arrives now is kept: its conversation was started with the key held, or it is down now.
-function conversations.IsKeepingQuests()
+-- Whether a listed quest that arrives now is kept, and a book that opens now is shown: the conversation was started
+-- with the key held, or it is down now.
+function conversations.IsPaused()
     local conversation = this.state.conversation
     return (conversation ~= nil and conversation.isKeyHeld) or this.IsPauseKeyDown()
 end
