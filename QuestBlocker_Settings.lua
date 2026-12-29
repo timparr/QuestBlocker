@@ -80,7 +80,7 @@ end
 local function GetSkipConversationTooltip(givers)
     if #givers == 0 then
         return "The quest giver isn't known yet. Pick the quest up once more and QuestBlocker will remember them. "
-            .. "Until then, only Skip all dialog skips them."
+            .. "Until then this can't be changed, and Skip all dialog skips them."
     end
     return "Skip the conversation with the quest giver. This covers all of their quests. Untick it to talk to them "
         .. "normally."
