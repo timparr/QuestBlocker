@@ -346,13 +346,13 @@ function settings.Initialize()
         },
         {
             type = "dropdown",
-            name = "Hold to talk normally",
-            tooltip = "Hold this key as you start talking to someone to have a normal conversation and keep any quest "
-                .. "you pick up, even one on your list.",
+            name = "Hold to pause QuestBlocker",
+            tooltip = "Hold this key as you start talking to someone or pick up a quest. The conversation opens "
+                .. "normally, and the quest is kept even if it is on your list.",
             choices = { "Shift", "Ctrl", "Alt", "None" },
             choicesValues = { "shift", "ctrl", "alt", "none" },
-            getFunc = function() return this.state.accountWide.talkNormallyKey end,
-            setFunc = function(value) this.SetTalkNormallyKey(value) end,
+            getFunc = function() return this.state.accountWide.pauseKey end,
+            setFunc = function(value) this.SetPauseKey(value) end,
         },
         {
             type = "submenu",

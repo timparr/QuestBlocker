@@ -24,7 +24,7 @@ local ACCOUNT_DEFAULTS = {
     skipAllDialog = "none",
     questGivers = {},
     listSort = "name",
-    talkNormallyKey = "shift",
+    pauseKey = "shift",
 }
 local CHARACTER_DEFAULTS = {
     useAccountWideList = true,
@@ -36,7 +36,7 @@ local CHARACTER_DEFAULTS = {
 local SWITCHED_FIELDS = { "autoRefuse", "talkNormally", "skipAllDialog" }
 local SKIP_ALL_DIALOG_MODES = { none = true, pvp = true, all = true }
 local LIST_SORTS = { name = true, giver = true }
-local TALK_NORMALLY_KEYS = { shift = true, ctrl = true, alt = true, none = true }
+local PAUSE_KEYS = { shift = true, ctrl = true, alt = true, none = true }
 local MESSAGE_CATEGORIES = {
     enabledChanged = true,
     questDrop = true,
@@ -101,8 +101,8 @@ local function ValidateProfile(profile, isAccountWide, context)
         assert(profile.useAccountWideList == nil,
             context .. " contains a character-only list setting")
         assert(profile.listSort == nil or LIST_SORTS[profile.listSort], context .. ".listSort is unknown")
-        assert(profile.talkNormallyKey == nil or TALK_NORMALLY_KEYS[profile.talkNormallyKey],
-            context .. ".talkNormallyKey is unknown")
+        assert(profile.pauseKey == nil or PAUSE_KEYS[profile.pauseKey],
+            context .. ".pauseKey is unknown")
         if profile.questGivers ~= nil then
             ValidateQuestGivers(profile.questGivers, context .. ".questGivers")
         end
@@ -124,7 +124,7 @@ local function ValidateProfile(profile, isAccountWide, context)
         end
     else
         assert(profile.enabled == nil and profile.messages == nil
-            and profile.questGivers == nil and profile.listSort == nil and profile.talkNormallyKey == nil,
+            and profile.questGivers == nil and profile.listSort == nil and profile.pauseKey == nil,
             context .. " contains account-wide settings")
         assert(profile.useAccountWideList == nil or type(profile.useAccountWideList) == "boolean",
             context .. ".useAccountWideList must be a boolean")
@@ -151,7 +151,7 @@ local function NormalizeProfile(profile, isAccountWide)
         end
         if profile.questGivers == nil then profile.questGivers = {} end
         if profile.listSort == nil then profile.listSort = ACCOUNT_DEFAULTS.listSort end
-        if profile.talkNormallyKey == nil then profile.talkNormallyKey = ACCOUNT_DEFAULTS.talkNormallyKey end
+        if profile.pauseKey == nil then profile.pauseKey = ACCOUNT_DEFAULTS.pauseKey end
     else
         if profile.useAccountWideList == nil then
             profile.useAccountWideList = CHARACTER_DEFAULTS.useAccountWideList
@@ -486,9 +486,9 @@ function this.SetListSort(sort)
     this.Settings.Refresh()
 end
 
-function this.SetTalkNormallyKey(key)
-    assert(TALK_NORMALLY_KEYS[key], "Unknown Hold to talk normally key")
-    this.state.accountWide.talkNormallyKey = key
+function this.SetPauseKey(key)
+    assert(PAUSE_KEYS[key], "Unknown Hold to pause QuestBlocker key")
+    this.state.accountWide.pauseKey = key
 end
 
 -- destination is the selected Auto-Refuse list. It identifies the profile, as the game wraps the profiles themselves.

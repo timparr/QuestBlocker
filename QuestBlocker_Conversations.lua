@@ -38,9 +38,9 @@ local function GetSpeaker()
     return name
 end
 
--- Whether the key chosen in "Hold to talk normally" is down at this moment.
-function this.IsTalkNormallyKeyDown()
-    local key = this.state.accountWide.talkNormallyKey
+-- Whether the key chosen in "Hold to pause QuestBlocker" is down at this moment.
+function this.IsPauseKeyDown()
+    local key = this.state.accountWide.pauseKey
     if key == "shift" then return IsShiftKeyDown() end
     if key == "ctrl" then return IsControlKeyDown() end
     if key == "alt" then return IsAltKeyDown() end
@@ -53,7 +53,7 @@ local function GetConversation()
     if this.state.conversation == nil then
         -- The key is read once, so that the player can let go of it when the conversation has started.
         this.state.conversation = {
-            speaker = GetSpeaker(), picked = {}, acceptedOffers = {}, isKeyHeld = this.IsTalkNormallyKeyDown(),
+            speaker = GetSpeaker(), picked = {}, acceptedOffers = {}, isKeyHeld = this.IsPauseKeyDown(),
         }
         this.state.acceptedFrom = nil
     end
@@ -67,7 +67,7 @@ end
 -- Whether a listed quest that arrives now is kept: its conversation was started with the key held, or it is down now.
 function conversations.IsKeepingQuests()
     local conversation = this.state.conversation
-    return (conversation ~= nil and conversation.isKeyHeld) or this.IsTalkNormallyKeyDown()
+    return (conversation ~= nil and conversation.isKeyHeld) or this.IsPauseKeyDown()
 end
 
 -- The game's own window and other addons all accept quests through these two functions. The speaker is read here

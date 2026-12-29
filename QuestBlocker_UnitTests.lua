@@ -30,14 +30,14 @@ local function TestSavedQuestListValidation()
     assert(not pcall(this.ValidateSavedVariablesRoot, root))
 end
 
-local function TestTalkNormallyKeyValidation()
+local function TestPauseKeyValidation()
     local profile = { version = 1 }
     local root = { Default = { SyntheticAccount = { ["$AccountWide"] = profile } } }
     for _, key in ipairs({ "shift", "ctrl", "alt", "none" }) do
-        profile.talkNormallyKey = key
+        profile.pauseKey = key
         this.ValidateSavedVariablesRoot(root)
     end
-    profile.talkNormallyKey = "space"
+    profile.pauseKey = "space"
     assert(not pcall(this.ValidateSavedVariablesRoot, root))
 end
 
@@ -111,7 +111,7 @@ function this.GetReleaseTests()
         { name = "Exact quest-name matching", run = TestExactQuestMatching },
         { name = "Auto-Refuse profile selection", run = TestAutoRefuseSelection },
         { name = "Saved quest-list validation", run = TestSavedQuestListValidation },
-        { name = "Hold to talk normally choices", run = TestTalkNormallyKeyValidation },
+        { name = "Hold to pause QuestBlocker choices", run = TestPauseKeyValidation },
         { name = "Which quest givers are skipped", run = TestSkippedGivers },
         { name = "Choices in a skipped conversation", run = TestConversationChoices },
         { name = "Auto-Refuse list by name and by quest giver", run = TestAutoRefuseRows },
