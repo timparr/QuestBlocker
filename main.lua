@@ -255,7 +255,6 @@ local function ValidateDependencies()
         and type(CALLBACK_MANAGER.FireCallbacks) == "function",
         "ESO callback manager APIs are unavailable")
     assert(type(IsValidQuestIndex) == "function" and type(GetJournalQuestName) == "function"
-        and type(GetInteractionType) == "function"
         and type(MAX_JOURNAL_QUESTS) == "number" and MAX_JOURNAL_QUESTS > 0
         and type(CanAbandonJournalQuest) == "function"
         and type(AbandonQuest) == "function",
@@ -463,7 +462,7 @@ function this.HandleQuestAdded(_, journalIndex, eventQuestName)
         return
     end
     if this.ShouldAutoRefuse(journalName, this.state.accountWide, this.state.character) then
-        if GetInteractionType() == INTERACTION_CONVERSATION then
+        if this.state.conversation ~= nil then
             this.state.pendingDrops[journalIndex] = journalName
         elseif not CanAbandonJournalQuest(journalIndex) then
             this.ReportError("A quest cannot be abandoned: " .. journalName)
@@ -533,15 +532,14 @@ function this.OpenSettings()
     LibAddonMenu2:OpenToPanel(this.Settings.panel)
 end
 
-local function OnQuestRemoved()
-    if next(this.state.pendingDrops) ~= nil then
-        this.state.pendingDrops = {}
-        this.ReportError("Queued automatic quest drops were cancelled because the quest journal changed.")
-    end
+local function OnQuestRemoved(_, _, journalIndex)
+    -- The other quests keep their journal slots, so only a drop waiting for this slot is out of date.
+    this.state.pendingDrops[journalIndex] = nil
     this.RefreshActiveQuests()
 end
 
 local function OnChatterEnd()
+    this.Conversations.OnEnded()
     if next(this.state.pendingDrops) == nil then return end
     local pending = this.state.pendingDrops
     this.state.pendingDrops = {}
@@ -586,6 +584,7 @@ local function OnAddonLoaded(eventCode, addonName)
     ZO_CreateStringId("SI_BINDING_NAME_QuestBlocker_OpenSettings", "Open Settings")
     ZO_CreateStringId("SI_BINDING_NAME_QuestBlocker_Debug", "Debug Key")
     this.Settings.Initialize()
+    this.Conversations.Initialize()
     this.state.loaded = true
     this.RefreshActiveQuests()
     EVENT_MANAGER:RegisterForEvent(this.Name, EVENT_QUEST_ADDED, this.HandleQuestAdded)
