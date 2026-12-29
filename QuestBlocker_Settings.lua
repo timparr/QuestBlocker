@@ -9,6 +9,7 @@ local COPY_SOURCE_CONTROL = "QuestBlocker_ProfileCopySource"
 local COPY_BUTTON_CONTROL = "QuestBlocker_ProfileCopyButton"
 local ROW_HEIGHT = 32
 local LIST_VIEWPORT_HEIGHT = 224
+local GROUPED_QUEST_INDENT = 16
 local copySourceKey
 
 local function GetCopyChoices()
@@ -29,6 +30,72 @@ local function CreateActionButton(parent, label, width, offsetX, callback)
     return button
 end
 
+-- The rows of the Auto-Refuse list: { questName } for a quest, or { heading } for a giver. A quest with several givers
+-- has a row under each.
+function settings.BuildListRows(profile, questGivers, sort)
+    local names = {}
+    for index, name in ipairs(profile.autoRefuse) do names[index] = name end
+    table.sort(names)
+    local rows = {}
+    if sort == "name" then
+        for _, name in ipairs(names) do rows[#rows + 1] = { questName = name } end
+        return rows
+    end
+    local givers, questsByGiver, unknown = {}, {}, {}
+    for _, name in ipairs(names) do
+        for _, giver in ipairs(questGivers[name] or {}) do
+            if questsByGiver[giver] == nil then
+                questsByGiver[giver] = {}
+                givers[#givers + 1] = giver
+            end
+            table.insert(questsByGiver[giver], name)
+        end
+        if questGivers[name] == nil then unknown[#unknown + 1] = name end
+    end
+    table.sort(givers)
+    local function AddGroup(heading, quests)
+        rows[#rows + 1] = { heading = heading }
+        for _, name in ipairs(quests) do rows[#rows + 1] = { questName = name, isGrouped = true } end
+    end
+    for _, giver in ipairs(givers) do
+        local isTalkedTo = this.Conversations.GetGiverRule(giver, profile, questGivers) == "talk"
+        AddGroup(zo_strupper(zo_strformat("<<1>>", giver)) .. (isTalkedTo and "  (not skipped)" or ""),
+            questsByGiver[giver])
+    end
+    if #unknown > 0 then AddGroup("QUEST GIVER NOT KNOWN YET", unknown) end
+    return rows
+end
+
+local function GetSkipTalkingTooltip(questName)
+    local text = "Skip the conversation with whoever gives this quest. If any of a giver's quests is unticked, you "
+        .. "talk to them normally."
+    if this.state.accountWide.questGivers[questName] == nil then
+        text = text .. "\n\nThe giver isn't known yet. Pick the quest up once more and QuestBlocker will remember them. "
+            .. "Until then, Skip all dialog still skips them, even if this is unticked."
+    end
+    return text
+end
+
+local function CreateSkipTalking(row)
+    local tick = WINDOW_MANAGER:CreateControlFromVirtual(nil, row, "ZO_CheckButton")
+    ZO_CheckButton_SetToggleFunction(tick, function(_, isTicked) this.SetSkipTalking(row.questName, isTicked) end)
+    local label = WINDOW_MANAGER:CreateControl(nil, row, CT_LABEL)
+    label:SetFont("ZoFontGame")
+    label:SetText("Skip talking")
+    label:SetAnchor(LEFT, tick, RIGHT, 5, 0)
+    label:SetMouseEnabled(true)
+    label:SetHandler("OnMouseUp", function(_, button, isInside)
+        if isInside and button == MOUSE_BUTTON_INDEX_LEFT then ZO_CheckButton_OnClicked(tick, button) end
+    end)
+    for _, control in ipairs({ tick, label }) do
+        control:SetHandler("OnMouseEnter", function()
+            ZO_Tooltips_ShowTextTooltip(tick, TOP, GetSkipTalkingTooltip(row.questName))
+        end)
+        control:SetHandler("OnMouseExit", ZO_Tooltips_HideTextTooltip)
+    end
+    row.skipTalking, row.skipTalkingLabel = tick, label
+end
+
 local function CreateListRow(control, index, kind)
     local row = WINDOW_MANAGER:CreateControl(nil, control.scrollChild, CT_CONTROL)
     row:SetDimensions(control.scroll:GetWidth(), ROW_HEIGHT)
@@ -39,7 +106,7 @@ local function CreateListRow(control, index, kind)
     row.nameLabel:SetAnchor(TOPLEFT, row, TOPLEFT, 4, 4)
     row.nameLabel:SetMouseEnabled(true)
     row.nameLabel:SetHandler("OnMouseEnter", function(label)
-        if label:WasTruncated() then ZO_Tooltips_ShowTextTooltip(label, TOP, row.questName) end
+        if label:WasTruncated() then ZO_Tooltips_ShowTextTooltip(label, TOP, row.fullText) end
     end)
     row.nameLabel:SetHandler("OnMouseExit", ZO_Tooltips_HideTextTooltip)
 
@@ -52,7 +119,7 @@ local function CreateListRow(control, index, kind)
             this.AddAlways(row.questName)
         end)
     else
-        row.nameLabel:SetDimensions(math.max(100, control.scroll:GetWidth() - 120), 24)
+        CreateSkipTalking(row)
         row.remove = CreateActionButton(row, "Remove", 92, control.scroll:GetWidth() - 98, function()
             this.RemoveAlways(row.questName)
         end)
@@ -61,7 +128,24 @@ local function CreateListRow(control, index, kind)
     return row
 end
 
-local function LayoutListRow(control, row, kind)
+local function LayoutAutoRefuseRow(row, width, entry)
+    local isHeading = entry.heading ~= nil
+    local indent = entry.isGrouped and GROUPED_QUEST_INDENT or 0
+    row.nameLabel:ClearAnchors()
+    row.nameLabel:SetAnchor(TOPLEFT, row, TOPLEFT, 4 + indent, 4)
+    row.nameLabel:SetFont(isHeading and "ZoFontGameBold" or "ZoFontGame")
+    row.nameLabel:SetDimensions(math.max(100, isHeading and width - 8 or width - 236 - indent), 24)
+    row.skipTalking:SetHidden(isHeading)
+    row.skipTalkingLabel:SetHidden(isHeading)
+    row.remove:SetHidden(isHeading)
+    if isHeading then return end
+    row.skipTalking:ClearAnchors()
+    row.skipTalking:SetAnchor(TOPLEFT, row, TOPLEFT, width - 224, 8)
+    row.remove:ClearAnchors()
+    row.remove:SetAnchor(TOPLEFT, row, TOPLEFT, width - 98, 3)
+end
+
+local function LayoutListRow(control, row, kind, entry)
     local width = control.scroll:GetWidth()
     row:SetDimensions(width, ROW_HEIGHT)
     if kind == "current" then
@@ -71,9 +155,7 @@ local function LayoutListRow(control, row, kind)
         row.dropAlways:ClearAnchors()
         row.dropAlways:SetAnchor(TOPLEFT, row, TOPLEFT, width - 132, 3)
     else
-        row.nameLabel:SetDimensions(math.max(100, width - 120), 24)
-        row.remove:ClearAnchors()
-        row.remove:SetAnchor(TOPLEFT, row, TOPLEFT, width - 98, 3)
+        LayoutAutoRefuseRow(row, width, entry)
     end
 end
 
@@ -82,22 +164,23 @@ local function RefreshListControl(control, kind)
     if kind == "current" then
         entries = this.state.activeQuests
     else
-        entries = {}
-        for index, name in ipairs(this.GetSelectedAutoRefuseList()) do
-            entries[index] = { name = name }
-        end
-        table.sort(entries, function(left, right) return left.name < right.name end)
+        entries = settings.BuildListRows(this.GetSelectedProfile(), this.state.accountWide.questGivers,
+            this.state.accountWide.listSort)
     end
 
     for index, entry in ipairs(entries) do
         local row = control.rows[index] or CreateListRow(control, index, kind)
-        LayoutListRow(control, row, kind)
-        row.questName = entry.name
+        LayoutListRow(control, row, kind, entry)
+        row.questName = kind == "current" and entry.name or entry.questName
         row.journalIndex = entry.journalIndex
-        row.nameLabel:SetText(entry.name)
+        row.fullText = entry.heading or row.questName
+        row.nameLabel:SetText(row.fullText)
         row:SetHidden(false)
         if kind == "current" then
             row.dropAlways:SetEnabled(not this.ContainsName(entry.name, this.GetSelectedAutoRefuseList()))
+        elseif entry.heading == nil then
+            ZO_CheckButton_SetCheckState(row.skipTalking,
+                not this.GetSelectedProfile().talkNormally[entry.questName])
         end
     end
     for index = #entries + 1, #control.rows do
@@ -200,10 +283,10 @@ end
 local function RegisterCopyDialog()
     ZO_Dialogs_RegisterCustomDialog("QUESTBLOCKER_CONFIRM_PROFILE_COPY", {
         gamepadInfo = { dialogType = GAMEPAD_DIALOGS.BASIC },
-        title = { text = "Replace Auto-Refuse List" },
+        title = { text = "Replace Settings" },
         mainText = {
             text = function(dialog)
-                return "Replace the selected Auto-Refuse list with "
+                return "Replace the selected Auto-Refuse list, its Skip talking ticks and Skip all dialog with those of "
                     .. dialog.data.sourceLabel .. "?\nThis cannot be undone."
             end,
         },
@@ -273,9 +356,10 @@ function settings.Initialize()
         {
             type = "checkbox",
             name = function()
-                return "Use shared list rather than " .. GetUnitName("player") .. "'s own"
+                return "Use shared settings rather than " .. GetUnitName("player") .. "'s own"
             end,
-            tooltip = "When disabled, this character uses its own Auto-Refuse list.",
+            tooltip = "Covers the Auto-Refuse list, its Skip talking ticks and Skip all dialog. When off, this "
+                .. "character uses its own.",
             getFunc = function() return this.state.character.useAccountWideList end,
             setFunc = function(value) this.SetUseAccountWideList(value) end,
         },
@@ -327,6 +411,14 @@ function settings.Initialize()
             name = "Auto-Refuse list",
             reference = "QuestBlocker_AutoSection",
             controls = {
+                {
+                    type = "dropdown",
+                    name = "Sort by",
+                    choices = { "Name", "Quest giver" },
+                    choicesValues = { "name", "giver" },
+                    getFunc = function() return this.state.accountWide.listSort end,
+                    setFunc = function(value) this.SetListSort(value) end,
+                },
                 {
                     type = "custom",
                     reference = AUTO_LIST_CONTROL,

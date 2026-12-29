@@ -79,6 +79,20 @@ local function TestConversationChoices()
     assert(Choose({ choices = {} }) == "close")
 end
 
+local function TestAutoRefuseRows()
+    local profile = { autoRefuse = { "D", "A", "B", "E" }, talkNormally = { D = true } }
+    local questGivers = { A = { "Two", "One" }, B = { "Two" }, D = { "Two" }, Unlisted = { "Zed" } }
+    local function Rows(sort)
+        local parts = {}
+        for _, row in ipairs(this.Settings.BuildListRows(profile, questGivers, sort)) do
+            parts[#parts + 1] = row.heading and ("[" .. row.heading .. "]") or row.questName
+        end
+        return table.concat(parts, " ")
+    end
+    assert(Rows("name") == "A B D E")
+    assert(Rows("giver") == "[ONE] A [TWO  (not skipped)] A B D [QUEST GIVER NOT KNOWN YET] E")
+end
+
 function this.GetReleaseTests()
     return {
         { name = "Exact quest-name matching", run = TestExactQuestMatching },
@@ -86,6 +100,7 @@ function this.GetReleaseTests()
         { name = "Saved quest-list validation", run = TestSavedQuestListValidation },
         { name = "Which quest givers are skipped", run = TestSkippedGivers },
         { name = "Choices in a skipped conversation", run = TestConversationChoices },
+        { name = "Auto-Refuse list by name and by quest giver", run = TestAutoRefuseRows },
     }
 end
 
