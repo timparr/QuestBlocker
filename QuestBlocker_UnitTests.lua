@@ -92,6 +92,20 @@ local function TestConversationChoices()
     assert(Choose({ choices = {} }) == "close")
 end
 
+local function TestSkippedBooks()
+    local account = { enabled = true, skipBooks = "all" }
+    local character = { useAccountWideList = true, skipBooks = "notQuest" }
+    assert(this.Books.GetMode(account, character) == "all")
+    character.useAccountWideList = false
+    assert(this.Books.GetMode(account, character) == "notQuest")
+    account.enabled = false
+    assert(this.Books.GetMode(account, character) == "none")
+    local IsQuestBook = this.Books.IsQuestBook
+    assert(IsQuestBook("notQuest", 5000, 3000) and IsQuestBook("notQuest", 5000, 7000))
+    assert(not IsQuestBook("notQuest", 5000, 2999) and not IsQuestBook("notQuest", 5000, 7001))
+    assert(not IsQuestBook("notQuest", 5000, nil) and not IsQuestBook("all", 5000, 5000))
+end
+
 local function TestAutoRefuseRows()
     local profile = { autoRefuse = { "D", "A", "B", "E" }, talkNormally = { D = true } }
     local questGivers = { A = { "Two", "One" }, B = { "Two" }, D = { "Two" }, Unlisted = { "Zed" } }
@@ -114,6 +128,7 @@ function this.GetReleaseTests()
         { name = "Hold to pause QuestBlocker choices", run = TestPauseKeyValidation },
         { name = "Which quest givers are skipped", run = TestSkippedGivers },
         { name = "Choices in a skipped conversation", run = TestConversationChoices },
+        { name = "Which books are skipped", run = TestSkippedBooks },
         { name = "Auto-Refuse list by name and by quest giver", run = TestAutoRefuseRows },
     }
 end

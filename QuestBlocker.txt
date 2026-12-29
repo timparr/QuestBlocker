@@ -10,5 +10,6 @@
 Bindings.xml
 main.lua
 QuestBlocker_Conversations.lua
+QuestBlocker_Books.lua
 QuestBlocker_Settings.lua
 QuestBlocker_UnitTests.lua

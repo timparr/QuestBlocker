@@ -22,6 +22,7 @@ local ACCOUNT_DEFAULTS = {
     autoRefuse = {},
     talkNormally = {},
     skipAllDialog = "none",
+    skipBooks = "none",
     questGivers = {},
     listSort = "name",
     pauseKey = "shift",
@@ -31,10 +32,12 @@ local CHARACTER_DEFAULTS = {
     autoRefuse = {},
     talkNormally = {},
     skipAllDialog = "none",
+    skipBooks = "none",
 }
 -- The settings that switch together between shared and per character, and that Copy from replaces together.
-local SWITCHED_FIELDS = { "autoRefuse", "talkNormally", "skipAllDialog" }
+local SWITCHED_FIELDS = { "autoRefuse", "talkNormally", "skipAllDialog", "skipBooks" }
 local SKIP_ALL_DIALOG_MODES = { none = true, pvp = true, all = true }
+local SKIP_BOOKS_MODES = { none = true, all = true, notQuest = true }
 local LIST_SORTS = { name = true, giver = true }
 local PAUSE_KEYS = { shift = true, ctrl = true, alt = true, none = true }
 local MESSAGE_CATEGORIES = {
@@ -137,6 +140,7 @@ local function ValidateProfile(profile, isAccountWide, context)
     end
     assert(profile.skipAllDialog == nil or SKIP_ALL_DIALOG_MODES[profile.skipAllDialog],
         context .. ".skipAllDialog is unknown")
+    assert(profile.skipBooks == nil or SKIP_BOOKS_MODES[profile.skipBooks], context .. ".skipBooks is unknown")
 end
 
 local function NormalizeProfile(profile, isAccountWide)
@@ -160,6 +164,7 @@ local function NormalizeProfile(profile, isAccountWide)
     if profile.autoRefuse == nil then profile.autoRefuse = {} end
     if profile.talkNormally == nil then profile.talkNormally = {} end
     if profile.skipAllDialog == nil then profile.skipAllDialog = "none" end
+    if profile.skipBooks == nil then profile.skipBooks = "none" end
 end
 
 local function ValidateSavedVariablesRoot(root)
@@ -309,6 +314,10 @@ local function ValidateDependencies()
         and type(IsShiftKeyDown) == "function" and type(IsControlKeyDown) == "function"
         and type(IsAltKeyDown) == "function",
         "Required ESO conversation APIs are unavailable")
+    assert(type(LORE_READER) == "table" and type(LORE_READER.Show) == "function"
+        and type(SCENE_MANAGER) == "table" and type(GetLoreBookOverrideImageFromBookId) == "function"
+        and type(GetGameTimeMilliseconds) == "function",
+        "Required ESO book APIs are unavailable")
     assert(type(IsValidQuestIndex) == "function" and type(GetJournalQuestName) == "function"
         and type(MAX_JOURNAL_QUESTS) == "number" and MAX_JOURNAL_QUESTS > 0
         and type(CanAbandonJournalQuest) == "function"
@@ -424,6 +433,7 @@ function this.SetEnabled(enabled)
     if this.state.accountWide.enabled == enabled then return end
     this.state.accountWide.enabled = enabled
     if not enabled then this.state.pendingDrops = {} end
+    this.Books.Refresh()
     this.SendMessage("enabledChanged", this.DisplayName .. (enabled and " enabled." or " disabled."))
     this.Settings.Refresh()
 end
@@ -431,6 +441,7 @@ end
 function this.SetUseAccountWideList(useAccountWideList)
     assert(type(useAccountWideList) == "boolean", "List-scope setting must be a boolean")
     this.state.character.useAccountWideList = useAccountWideList
+    this.Books.Refresh()
     this.Settings.RefreshCopySources()
     this.Settings.Refresh()
 end
@@ -480,6 +491,12 @@ function this.SetSkipAllDialog(mode)
     this.GetSelectedProfile().skipAllDialog = mode
 end
 
+function this.SetSkipBooks(mode)
+    assert(SKIP_BOOKS_MODES[mode], "Unknown Skip books setting")
+    this.GetSelectedProfile().skipBooks = mode
+    this.Books.Refresh()
+end
+
 function this.SetListSort(sort)
     assert(LIST_SORTS[sort], "Unknown Auto-Refuse list order")
     this.state.accountWide.listSort = sort
@@ -500,6 +517,7 @@ function this.CopyProfile(sourceKey, destination)
         local value = source[field]
         profile[field] = type(value) == "table" and ZO_DeepTableCopy(value) or value
     end
+    this.Books.Refresh()
     this.Settings.RefreshCopySources()
     this.Settings.Refresh()
     return true
@@ -671,6 +689,7 @@ local function OnAddonLoaded(eventCode, addonName)
     ZO_CreateStringId("SI_BINDING_NAME_QuestBlocker_Debug", "Debug Key")
     this.Settings.Initialize()
     this.Conversations.Initialize()
+    this.Books.Refresh()
     this.state.loaded = true
     this.RefreshActiveQuests()
     EVENT_MANAGER:RegisterForEvent(this.Name, EVENT_QUEST_ADDED, this.HandleQuestAdded)

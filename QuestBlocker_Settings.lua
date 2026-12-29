@@ -287,8 +287,8 @@ local function RegisterCopyDialog()
         title = { text = "Replace Settings" },
         mainText = {
             text = function(dialog)
-                return "Replace the selected Auto-Refuse list, its Skip conversation ticks and Skip all dialog with those of "
-                    .. dialog.data.sourceLabel .. "?\nThis cannot be undone."
+                return "Replace the selected Auto-Refuse list, its Skip conversation ticks, Skip all dialog and Skip books "
+                    .. "with those of " .. dialog.data.sourceLabel .. "?\nThis cannot be undone."
             end,
         },
         buttons = {
@@ -347,8 +347,8 @@ function settings.Initialize()
         {
             type = "dropdown",
             name = "Hold to pause QuestBlocker",
-            tooltip = "Hold this key as you start talking to someone or pick up a quest. The conversation opens "
-                .. "normally, and the quest is kept even if it is on your list.",
+            tooltip = "Hold this key as you start talking to someone, open a book or pick up a quest. The "
+                .. "conversation or book opens normally, and the quest is kept even if it is on your list.",
             choices = { "Shift", "Ctrl", "Alt", "None" },
             choicesValues = { "shift", "ctrl", "alt", "none" },
             getFunc = function() return this.state.accountWide.pauseKey end,
@@ -369,8 +369,8 @@ function settings.Initialize()
             name = function()
                 return "Use shared settings rather than " .. GetUnitName("player") .. "'s own"
             end,
-            tooltip = "Covers the Auto-Refuse list, its Skip conversation ticks and Skip all dialog. When off, this "
-                .. "character uses its own.",
+            tooltip = "Covers the Auto-Refuse list, its Skip conversation ticks, Skip all dialog and Skip books. When "
+                .. "off, this character uses its own.",
             getFunc = function() return this.state.character.useAccountWideList end,
             setFunc = function(value) this.SetUseAccountWideList(value) end,
         },
@@ -401,6 +401,18 @@ function settings.Initialize()
             choicesValues = { "pvp", "all", "none" },
             getFunc = function() return this.GetSelectedProfile().skipAllDialog end,
             setFunc = function(value) this.SetSkipAllDialog(value) end,
+        },
+        {
+            type = "dropdown",
+            name = "Skip books",
+            tooltip = "Close books, notes and letters as soon as you open them in the world. All except quest books "
+                .. "still shows those that start a quest or move one on. You can read collected books in the Lore "
+                .. "Library. To read one straight away, hold the \"Hold to pause QuestBlocker\" key (Shift by "
+                .. "default) as you open it.",
+            choices = { "All", "None", "All except quest books" },
+            choicesValues = { "all", "none", "notQuest" },
+            getFunc = function() return this.GetSelectedProfile().skipBooks end,
+            setFunc = function(value) this.SetSkipBooks(value) end,
         },
         {
             type = "submenu",
