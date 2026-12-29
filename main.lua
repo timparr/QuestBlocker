@@ -293,6 +293,10 @@ local function ValidateDependencies()
         and type(CALLBACK_MANAGER.UnregisterCallback) == "function"
         and type(CALLBACK_MANAGER.FireCallbacks) == "function",
         "ESO callback manager APIs are unavailable")
+    assert(type(GetUnitName) == "function" and type(ZO_PreHook) == "function"
+        and type(AcceptOfferedQuest) == "function" and type(AcceptSharedQuest) == "function"
+        and type(GetOfferedQuestShareInfo) == "function",
+        "Required ESO conversation APIs are unavailable")
     assert(type(IsValidQuestIndex) == "function" and type(GetJournalQuestName) == "function"
         and type(MAX_JOURNAL_QUESTS) == "number" and MAX_JOURNAL_QUESTS > 0
         and type(CanAbandonJournalQuest) == "function"
@@ -522,6 +526,7 @@ function this.HandleQuestAdded(_, journalIndex, eventQuestName)
         this.RefreshActiveQuests()
         return
     end
+    this.Conversations.LearnGiver(journalName)
     if this.ShouldAutoRefuse(journalName, this.state.accountWide, this.state.character) then
         if this.state.conversation ~= nil then
             this.state.pendingDrops[journalIndex] = journalName
