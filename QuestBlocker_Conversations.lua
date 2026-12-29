@@ -86,7 +86,7 @@ end
 
 -- Decides what to do with the choices on show: "pick" and which one, "start" to go back to the start of the
 -- conversation, "leave" to leave it to the player, or "close".
--- page.choices holds { kind, key, isRed, chosenBefore }. page.canGoBack means that the game offers to go back to the
+-- page.choices holds { kind, key, isRed, chosenBefore, isTravel }. page.canGoBack means that the game offers to go back to the
 -- start, and that a choice there hasn't been picked. page.isWaiting means that the last quest picked never came.
 function conversations.ChooseAction(page, picked)
     if page.isFarewellRed then return "leave" end
@@ -97,14 +97,14 @@ function conversations.ChooseAction(page, picked)
             handIn = handIn or index
         elseif choice.kind == CHATTER_START_NEW_QUEST_BESTOWAL then
             newQuest = newQuest or index
+        elseif SERVICES[choice.kind] or choice.isTravel then
+            hasService = true
         elseif TALK[choice.kind] then
             -- Talk that was never picked goes first, or each new conversation would pick the same first choice.
             if not picked[choice.key]
                 and (talk == nil or (page.choices[talk].chosenBefore and not choice.chosenBefore)) then
                 talk = index
             end
-        elseif SERVICES[choice.kind] then
-            hasService = true
         else
             hasUnknown = true
         end
@@ -129,10 +129,13 @@ local function ReadPage(conversation, choiceCount, bodyText)
     local backToStart, _, isFarewellRed = GetChatterFarewell()
     local page = { choices = {}, isFarewellRed = isFarewellRed, isWaiting = conversation.isWaitingForQuest }
     for index = 1, choiceCount do
-        local text, kind, _, isRed, chosenBefore = GetChatterOption(index)
+        local text, kind, _, isRed, chosenBefore, teleportId = GetChatterOption(index)
         -- The greeting at the start can vary. Further in, the same words can be another choice on another page.
         local key = bodyText and (bodyText .. "\n" .. text) or text
-        page.choices[index] = { kind = kind, key = key, isRed = isRed, chosenBefore = chosenBefore }
+        -- Talk with a destination, such as a boat's, would take the player somewhere they didn't choose.
+        page.choices[index] = {
+            kind = kind, key = key, isRed = isRed, chosenBefore = chosenBefore, isTravel = teleportId ~= 0,
+        }
     end
     if bodyText == nil then
         conversation.startPage = page
@@ -164,6 +167,11 @@ local function SkipPage(conversation, choiceCount, bodyText)
 end
 
 local function OnChatterBegin(_, choiceCount)
+    -- A loading screen or a death might cut a conversation off without EVENT_CHATTER_END.
+    local speaker = GetSpeaker()
+    if this.state.conversation ~= nil and speaker ~= nil and speaker ~= this.state.conversation.speaker then
+        conversations.OnEnded()
+    end
     local conversation = GetConversation()
     -- Decided once: EVENT_CHATTER_BEGIN comes again after each quest in the same conversation.
     if conversation.isSkipped == nil then
@@ -180,8 +188,14 @@ end
 
 -- A quest can be offered without EVENT_CHATTER_BEGIN, such as by a sealed writ. That one is left to the player.
 local function OnQuestOffered()
-    -- An offer can have several pages, each accepted in turn. The game itself goes on once the quest is given.
-    if IsSkipping(GetConversation()) then AcceptOfferedQuest() end
+    local conversation = GetConversation()
+    if not IsSkipping(conversation) then return end
+    -- An offer can have several pages, each accepted in turn. The game itself goes on once the quest is given. The
+    -- same page again means that the quest can't be given.
+    local offer = GetOfferedQuestInfo()
+    if offer == conversation.acceptedOffer then return end
+    conversation.acceptedOffer = offer
+    AcceptOfferedQuest()
 end
 
 -- The game's own rule for warning that a reward would take a currency over its maximum.
@@ -202,7 +216,9 @@ end
 
 -- Without a quest coming or going, a quest that can't be given or handed in would be picked for ever.
 function conversations.OnJournalChanged()
-    if this.state.conversation ~= nil then this.state.conversation.isWaitingForQuest = false end
+    if this.state.conversation == nil then return end
+    this.state.conversation.isWaitingForQuest = false
+    this.state.conversation.acceptedOffer = nil
 end
 
 function conversations.LearnGiver(questName)

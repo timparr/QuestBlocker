@@ -43,14 +43,15 @@ function settings.BuildListRows(profile, questGivers, sort)
     end
     local givers, questsByGiver, unknown = {}, {}, {}
     for _, name in ipairs(names) do
-        for _, giver in ipairs(questGivers[name] or {}) do
+        local questGiverNames = questGivers[name] or {}
+        for _, giver in ipairs(questGiverNames) do
             if questsByGiver[giver] == nil then
                 questsByGiver[giver] = {}
                 givers[#givers + 1] = giver
             end
             table.insert(questsByGiver[giver], name)
         end
-        if questGivers[name] == nil then unknown[#unknown + 1] = name end
+        if #questGiverNames == 0 then unknown[#unknown + 1] = name end
     end
     table.sort(givers)
     local function AddGroup(heading, quests)

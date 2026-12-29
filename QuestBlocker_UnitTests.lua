@@ -64,10 +64,12 @@ local function TestConversationChoices()
     local quest = { kind = CHATTER_START_NEW_QUEST_BESTOWAL, key = "quest", chosenBefore = true }
     local handIn = { kind = CHATTER_START_COMPLETE_QUEST, key = "hand-in" }
     local shop = { kind = CHATTER_START_SHOP, key = "shop" }
+    local boat = { kind = CHATTER_TALK_CHOICE, key = "boat", isTravel = true }
     local bounty = { kind = CHATTER_TALK_CHOICE_PAY_BOUNTY, key = "bounty" }
     assert(Choose({ choices = { talk, shop, quest, handIn } }) == "pick4")
     assert(Choose({ choices = { talk, shop, quest } }, { quest = true }) == "pick3")
     assert(Choose({ choices = { talk, shop } }) == "leave")
+    assert(Choose({ choices = { talk, boat } }) == "leave" and Choose({ choices = { boat, quest } }) == "pick2")
     assert(Choose({ choices = { oldTalk, bounty, talk } }) == "pick3")
     assert(Choose({ choices = { oldTalk, talk } }, { talk = true }) == "pick1")
     assert(Choose({ choices = { talk, bounty } }, { talk = true }) == "leave")

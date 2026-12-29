@@ -295,7 +295,7 @@ local function ValidateDependencies()
         "ESO callback manager APIs are unavailable")
     assert(type(GetUnitName) == "function" and type(ZO_PreHook) == "function"
         and type(AcceptOfferedQuest) == "function" and type(AcceptSharedQuest) == "function"
-        and type(GetOfferedQuestShareInfo) == "function"
+        and type(GetOfferedQuestShareInfo) == "function" and type(GetOfferedQuestInfo) == "function"
         and type(GetChatterOption) == "function" and type(GetChatterFarewell) == "function"
         and type(SelectChatterOption) == "function" and type(ResetChatter) == "function"
         and type(CompleteQuest) == "function" and type(EndInteraction) == "function"
