@@ -461,9 +461,9 @@ function this.RemoveAlways(name)
     return false
 end
 
-function this.SetSkipTalking(name, skip)
-    assert(type(skip) == "boolean", "Skip talking must be a boolean")
-    assert(this.ContainsName(name, this.GetSelectedAutoRefuseList()), "Skip talking needs a quest on the list")
+function this.SetSkipConversation(name, skip)
+    assert(type(skip) == "boolean", "Skip conversation must be a boolean")
+    assert(this.ContainsName(name, this.GetSelectedAutoRefuseList()), "Skip conversation needs a quest on the list")
     this.GetSelectedProfile().talkNormally[name] = not skip and true or nil
     this.Settings.Refresh()
 end

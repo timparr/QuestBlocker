@@ -67,7 +67,7 @@ function settings.BuildListRows(profile, questGivers, sort)
     return rows
 end
 
-local function GetSkipTalkingTooltip(questName)
+local function GetSkipConversationTooltip(questName)
     local text = "Skip the conversation with whoever gives this quest. If any of a giver's quests is unticked, you "
         .. "talk to them normally."
     if #(this.state.accountWide.questGivers[questName] or {}) == 0 then
@@ -77,12 +77,12 @@ local function GetSkipTalkingTooltip(questName)
     return text
 end
 
-local function CreateSkipTalking(row)
+local function CreateSkipConversation(row)
     local tick = WINDOW_MANAGER:CreateControlFromVirtual(nil, row, "ZO_CheckButton")
-    ZO_CheckButton_SetToggleFunction(tick, function(_, isTicked) this.SetSkipTalking(row.questName, isTicked) end)
+    ZO_CheckButton_SetToggleFunction(tick, function(_, isTicked) this.SetSkipConversation(row.questName, isTicked) end)
     local label = WINDOW_MANAGER:CreateControl(nil, row, CT_LABEL)
     label:SetFont("ZoFontGame")
-    label:SetText("Skip talking")
+    label:SetText("Skip conversation")
     label:SetAnchor(LEFT, tick, RIGHT, 5, 0)
     label:SetMouseEnabled(true)
     label:SetHandler("OnMouseUp", function(_, button, isInside)
@@ -90,11 +90,11 @@ local function CreateSkipTalking(row)
     end)
     for _, control in ipairs({ tick, label }) do
         control:SetHandler("OnMouseEnter", function()
-            ZO_Tooltips_ShowTextTooltip(tick, TOP, GetSkipTalkingTooltip(row.questName))
+            ZO_Tooltips_ShowTextTooltip(tick, TOP, GetSkipConversationTooltip(row.questName))
         end)
         control:SetHandler("OnMouseExit", ZO_Tooltips_HideTextTooltip)
     end
-    row.skipTalking, row.skipTalkingLabel = tick, label
+    row.skipConversation, row.skipConversationLabel = tick, label
 end
 
 local function CreateListRow(control, index, kind)
@@ -120,7 +120,7 @@ local function CreateListRow(control, index, kind)
             this.AddAlways(row.questName)
         end)
     else
-        CreateSkipTalking(row)
+        CreateSkipConversation(row)
         row.remove = CreateActionButton(row, "Remove", 92, control.scroll:GetWidth() - 98, function()
             this.RemoveAlways(row.questName)
         end)
@@ -135,13 +135,13 @@ local function LayoutAutoRefuseRow(row, width, entry)
     row.nameLabel:ClearAnchors()
     row.nameLabel:SetAnchor(TOPLEFT, row, TOPLEFT, 4 + indent, 4)
     row.nameLabel:SetFont(isHeading and "ZoFontGameBold" or "ZoFontGame")
-    row.nameLabel:SetDimensions(math.max(100, isHeading and width - 8 or width - 236 - indent), 24)
-    row.skipTalking:SetHidden(isHeading)
-    row.skipTalkingLabel:SetHidden(isHeading)
+    row.nameLabel:SetDimensions(math.max(100, isHeading and width - 8 or width - 286 - indent), 24)
+    row.skipConversation:SetHidden(isHeading)
+    row.skipConversationLabel:SetHidden(isHeading)
     row.remove:SetHidden(isHeading)
     if isHeading then return end
-    row.skipTalking:ClearAnchors()
-    row.skipTalking:SetAnchor(TOPLEFT, row, TOPLEFT, width - 224, 8)
+    row.skipConversation:ClearAnchors()
+    row.skipConversation:SetAnchor(TOPLEFT, row, TOPLEFT, width - 274, 8)
     row.remove:ClearAnchors()
     row.remove:SetAnchor(TOPLEFT, row, TOPLEFT, width - 98, 3)
 end
@@ -180,7 +180,7 @@ local function RefreshListControl(control, kind)
         if kind == "current" then
             row.dropAlways:SetEnabled(not this.ContainsName(entry.name, this.GetSelectedAutoRefuseList()))
         elseif entry.heading == nil then
-            ZO_CheckButton_SetCheckState(row.skipTalking,
+            ZO_CheckButton_SetCheckState(row.skipConversation,
                 not this.GetSelectedProfile().talkNormally[entry.questName])
         end
     end
@@ -287,7 +287,7 @@ local function RegisterCopyDialog()
         title = { text = "Replace Settings" },
         mainText = {
             text = function(dialog)
-                return "Replace the selected Auto-Refuse list, its Skip talking ticks and Skip all dialog with those of "
+                return "Replace the selected Auto-Refuse list, its Skip conversation ticks and Skip all dialog with those of "
                     .. dialog.data.sourceLabel .. "?\nThis cannot be undone."
             end,
         },
@@ -359,7 +359,7 @@ function settings.Initialize()
             name = function()
                 return "Use shared settings rather than " .. GetUnitName("player") .. "'s own"
             end,
-            tooltip = "Covers the Auto-Refuse list, its Skip talking ticks and Skip all dialog. When off, this "
+            tooltip = "Covers the Auto-Refuse list, its Skip conversation ticks and Skip all dialog. When off, this "
                 .. "character uses its own.",
             getFunc = function() return this.state.character.useAccountWideList end,
             setFunc = function(value) this.SetUseAccountWideList(value) end,
