@@ -42,7 +42,7 @@ end
 -- before EVENT_CHATTER_END, when the type is already INTERACTION_NONE. So the conversation is tracked here instead.
 local function GetConversation()
     if this.state.conversation == nil then
-        this.state.conversation = { speaker = GetSpeaker(), picked = {} }
+        this.state.conversation = { speaker = GetSpeaker(), picked = {}, acceptedOffers = {} }
         this.state.acceptedFrom = nil
     end
     return this.state.conversation
@@ -193,8 +193,8 @@ local function OnQuestOffered()
     -- An offer can have several pages, each accepted in turn. The game itself goes on once the quest is given. The
     -- same page again means that the quest can't be given.
     local offer = GetOfferedQuestInfo()
-    if offer == conversation.acceptedOffer then return end
-    conversation.acceptedOffer = offer
+    if conversation.acceptedOffers[offer] then return end
+    conversation.acceptedOffers[offer] = true
     AcceptOfferedQuest()
 end
 
@@ -218,7 +218,7 @@ end
 function conversations.OnJournalChanged()
     if this.state.conversation == nil then return end
     this.state.conversation.isWaitingForQuest = false
-    this.state.conversation.acceptedOffer = nil
+    this.state.conversation.acceptedOffers = {}
 end
 
 function conversations.LearnGiver(questName)

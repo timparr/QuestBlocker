@@ -70,7 +70,7 @@ end
 local function GetSkipTalkingTooltip(questName)
     local text = "Skip the conversation with whoever gives this quest. If any of a giver's quests is unticked, you "
         .. "talk to them normally."
-    if this.state.accountWide.questGivers[questName] == nil then
+    if #(this.state.accountWide.questGivers[questName] or {}) == 0 then
         text = text .. "\n\nThe giver isn't known yet. Pick the quest up once more and QuestBlocker will remember them. "
             .. "Until then, Skip all dialog still skips them, even if this is unticked."
     end
