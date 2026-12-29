@@ -295,7 +295,12 @@ local function ValidateDependencies()
         "ESO callback manager APIs are unavailable")
     assert(type(GetUnitName) == "function" and type(ZO_PreHook) == "function"
         and type(AcceptOfferedQuest) == "function" and type(AcceptSharedQuest) == "function"
-        and type(GetOfferedQuestShareInfo) == "function",
+        and type(GetOfferedQuestShareInfo) == "function"
+        and type(GetChatterOption) == "function" and type(GetChatterFarewell) == "function"
+        and type(SelectChatterOption) == "function" and type(ResetChatter) == "function"
+        and type(CompleteQuest) == "function" and type(EndInteraction) == "function"
+        and type(GetInteractionType) == "function" and type(IsUnderArrest) == "function"
+        and type(IsInCyrodiil) == "function" and type(IsInImperialCity) == "function",
         "Required ESO conversation APIs are unavailable")
     assert(type(IsValidQuestIndex) == "function" and type(GetJournalQuestName) == "function"
         and type(MAX_JOURNAL_QUESTS) == "number" and MAX_JOURNAL_QUESTS > 0
@@ -526,6 +531,7 @@ function this.HandleQuestAdded(_, journalIndex, eventQuestName)
         this.RefreshActiveQuests()
         return
     end
+    this.Conversations.OnJournalChanged()
     this.Conversations.LearnGiver(journalName)
     if this.ShouldAutoRefuse(journalName, this.state.accountWide, this.state.character) then
         if this.state.conversation ~= nil then
@@ -601,6 +607,7 @@ end
 local function OnQuestRemoved(_, _, journalIndex)
     -- The other quests keep their journal slots, so only a drop waiting for this slot is out of date.
     this.state.pendingDrops[journalIndex] = nil
+    this.Conversations.OnJournalChanged()
     this.RefreshActiveQuests()
 end
 

@@ -298,6 +298,16 @@ function settings.Initialize()
             func = ShowCopyConfirmation,
         },
         {
+            type = "dropdown",
+            name = "Skip all dialog",
+            tooltip = "Skip every conversation, whether or not the quest giver is on your list. PvP only means "
+                .. "Cyrodiil and Imperial City. With None, only the givers of quests on your list are skipped.",
+            choices = { "PvP only", "All", "None" },
+            choicesValues = { "pvp", "all", "none" },
+            getFunc = function() return this.GetSelectedProfile().skipAllDialog end,
+            setFunc = function(value) this.SetSkipAllDialog(value) end,
+        },
+        {
             type = "submenu",
             name = "Current quests",
             reference = "QuestBlocker_CurrentSection",

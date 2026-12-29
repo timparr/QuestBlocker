@@ -30,11 +30,62 @@ local function TestSavedQuestListValidation()
     assert(not pcall(this.ValidateSavedVariablesRoot, root))
 end
 
+local function TestSkippedGivers()
+    local account = {
+        enabled = true,
+        autoRefuse = { "Ticked", "Unticked" },
+        talkNormally = { Unticked = true },
+        skipAllDialog = "none",
+        questGivers = { Ticked = { "One", "Both" }, Unticked = { "Both" }, Unlisted = { "Other" } },
+    }
+    local character = { useAccountWideList = true, autoRefuse = {}, talkNormally = {}, skipAllDialog = "all" }
+    local function Skips(speaker, isPvp)
+        return this.Conversations.ShouldSkip(speaker, account, character, isPvp)
+    end
+    assert(Skips("One", false) and not Skips("Both", false) and not Skips("Other", true) and not Skips(nil, true))
+    account.skipAllDialog = "pvp"
+    assert(Skips("Other", true) and not Skips("Other", false) and not Skips("Both", true))
+    account.skipAllDialog = "all"
+    assert(Skips("Other", false) and Skips(nil, false) and not Skips("Both", false))
+    character.useAccountWideList = false
+    assert(Skips("Both", false))
+    account.enabled = false
+    assert(not Skips("One", false) and not Skips("Other", true))
+end
+
+local function TestConversationChoices()
+    local function Choose(page, picked)
+        local action, index = this.Conversations.ChooseAction(page, picked or {})
+        return index and (action .. index) or action
+    end
+    local talk = { kind = CHATTER_START_TALK, key = "talk" }
+    local oldTalk = { kind = CHATTER_TALK_CHOICE, key = "old", chosenBefore = true }
+    local red = { kind = CHATTER_START_TALK, key = "red", isRed = true }
+    local quest = { kind = CHATTER_START_NEW_QUEST_BESTOWAL, key = "quest", chosenBefore = true }
+    local handIn = { kind = CHATTER_START_COMPLETE_QUEST, key = "hand-in" }
+    local shop = { kind = CHATTER_START_SHOP, key = "shop" }
+    local bounty = { kind = CHATTER_TALK_CHOICE_PAY_BOUNTY, key = "bounty" }
+    assert(Choose({ choices = { talk, shop, quest, handIn } }) == "pick4")
+    assert(Choose({ choices = { talk, shop, quest } }, { quest = true }) == "pick3")
+    assert(Choose({ choices = { talk, shop } }) == "leave")
+    assert(Choose({ choices = { oldTalk, bounty, talk } }) == "pick3")
+    assert(Choose({ choices = { oldTalk, talk } }, { talk = true }) == "pick1")
+    assert(Choose({ choices = { talk, bounty } }, { talk = true }) == "leave")
+    assert(Choose({ choices = { talk } }, { talk = true }) == "close")
+    assert(Choose({ choices = { talk }, canGoBack = true }, { talk = true }) == "start")
+    assert(Choose({ choices = { handIn, quest, red } }) == "leave")
+    assert(Choose({ choices = { quest }, isFarewellRed = true }) == "leave")
+    assert(Choose({ choices = { quest }, isWaiting = true }) == "leave")
+    assert(Choose({ choices = {} }) == "close")
+end
+
 function this.GetReleaseTests()
     return {
         { name = "Exact quest-name matching", run = TestExactQuestMatching },
         { name = "Auto-Refuse profile selection", run = TestAutoRefuseSelection },
         { name = "Saved quest-list validation", run = TestSavedQuestListValidation },
+        { name = "Which quest givers are skipped", run = TestSkippedGivers },
+        { name = "Choices in a skipped conversation", run = TestConversationChoices },
     }
 end
 
