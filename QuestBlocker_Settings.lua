@@ -184,10 +184,13 @@ local function LayoutAutoRefuseRow(row, width, entry)
     local hasTick = entry.givers ~= nil
     -- Under a heading, a quest lines up with the giver's name.
     local indent = (isHeading or not hasTick) and GROUPED_QUEST_INDENT or 0
+    -- A heading has no Remove button, so its tick goes in that place and leaves more room for the name.
+    local tickLeft = width - (isHeading and 176 or 274)
+    local nameRight = hasTick and tickLeft - 8 or width - 106
     row.nameLabel:ClearAnchors()
     row.nameLabel:SetAnchor(TOPLEFT, row, TOPLEFT, 4 + indent, 4)
     row.nameLabel:SetFont(isHeading and "ZoFontGameBold" or "ZoFontGame")
-    row.nameLabel:SetDimensions(math.max(100, width - (hasTick and 286 or 110) - indent), 24)
+    row.nameLabel:SetDimensions(math.max(100, nameRight - 4 - indent), 24)
     row.arrow:SetHidden(not isHeading)
     if isHeading then
         row.arrow:SetTexture(entry.isClosed and "EsoUI/Art/Buttons/tree_closed_up.dds"
@@ -197,7 +200,7 @@ local function LayoutAutoRefuseRow(row, width, entry)
     row.skipConversationLabel:SetHidden(not hasTick)
     row.remove:SetHidden(isHeading)
     row.skipConversation:ClearAnchors()
-    row.skipConversation:SetAnchor(TOPLEFT, row, TOPLEFT, width - 274, 8)
+    row.skipConversation:SetAnchor(TOPLEFT, row, TOPLEFT, tickLeft, 8)
     row.remove:ClearAnchors()
     row.remove:SetAnchor(TOPLEFT, row, TOPLEFT, width - 98, 3)
 end
