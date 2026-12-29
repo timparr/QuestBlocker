@@ -26,6 +26,7 @@ local ACCOUNT_DEFAULTS = {
     questGivers = {},
     listSort = "name",
     pauseKey = "shift",
+    closedSections = {},
 }
 local CHARACTER_DEFAULTS = {
     useAccountWideList = true,
@@ -75,9 +76,10 @@ local function ValidateNameList(list, context)
     end
 end
 
-local function ValidateTalkNormally(talkNormally, context)
-    assert(type(talkNormally) == "table", context .. " must be a table")
-    for name, value in pairs(talkNormally) do
+-- A set holds { name = true }: talkNormally the unticked givers, closedSections the closed settings expanders.
+local function ValidateNameSet(set, context)
+    assert(type(set) == "table", context .. " must be a table")
+    for name, value in pairs(set) do
         assert(type(name) == "string" and name ~= "" and value == true, context .. " contains an invalid entry")
     end
 end
@@ -109,6 +111,9 @@ local function ValidateProfile(profile, isAccountWide, context)
         if profile.questGivers ~= nil then
             ValidateQuestGivers(profile.questGivers, context .. ".questGivers")
         end
+        if profile.closedSections ~= nil then
+            ValidateNameSet(profile.closedSections, context .. ".closedSections")
+        end
         if profile.messages ~= nil then
             assert(type(profile.messages) == "table", context .. ".messages must be a table")
             for category, destinations in pairs(profile.messages) do
@@ -127,7 +132,8 @@ local function ValidateProfile(profile, isAccountWide, context)
         end
     else
         assert(profile.enabled == nil and profile.messages == nil
-            and profile.questGivers == nil and profile.listSort == nil and profile.pauseKey == nil,
+            and profile.questGivers == nil and profile.listSort == nil and profile.pauseKey == nil
+            and profile.closedSections == nil,
             context .. " contains account-wide settings")
         assert(profile.useAccountWideList == nil or type(profile.useAccountWideList) == "boolean",
             context .. ".useAccountWideList must be a boolean")
@@ -136,7 +142,7 @@ local function ValidateProfile(profile, isAccountWide, context)
         ValidateNameList(profile.autoRefuse, context .. ".autoRefuse")
     end
     if profile.talkNormally ~= nil then
-        ValidateTalkNormally(profile.talkNormally, context .. ".talkNormally")
+        ValidateNameSet(profile.talkNormally, context .. ".talkNormally")
     end
     assert(profile.skipAllDialog == nil or SKIP_ALL_DIALOG_MODES[profile.skipAllDialog],
         context .. ".skipAllDialog is unknown")
@@ -156,6 +162,7 @@ local function NormalizeProfile(profile, isAccountWide)
         if profile.questGivers == nil then profile.questGivers = {} end
         if profile.listSort == nil then profile.listSort = ACCOUNT_DEFAULTS.listSort end
         if profile.pauseKey == nil then profile.pauseKey = ACCOUNT_DEFAULTS.pauseKey end
+        if profile.closedSections == nil then profile.closedSections = {} end
     else
         if profile.useAccountWideList == nil then
             profile.useAccountWideList = CHARACTER_DEFAULTS.useAccountWideList
@@ -187,10 +194,24 @@ local function ValidateSavedVariablesRoot(root)
     end
 end
 
+-- talkNormally once held the names of quests. Whatever isn't the name of a giver has no meaning now.
+local function DropUnknownGivers(talkNormally, questGivers)
+    local known = {}
+    for _, givers in pairs(questGivers) do
+        for _, giver in ipairs(givers) do known[giver] = true end
+    end
+    for name in pairs(talkNormally) do
+        if not known[name] then talkNormally[name] = nil end
+    end
+end
+
 local function NormalizeCurrentAccountProfiles(root, accountName)
     if root == nil or root.Default == nil or root.Default[accountName] == nil then return end
-    for profileKey, profile in pairs(root.Default[accountName]) do
+    local profiles = root.Default[accountName]
+    local accountWide = profiles["$AccountWide"]
+    for profileKey, profile in pairs(profiles) do
         NormalizeProfile(profile, profileKey == "$AccountWide")
+        DropUnknownGivers(profile.talkNormally, accountWide and accountWide.questGivers or {})
     end
 end
 
@@ -304,6 +325,7 @@ local function ValidateDependencies()
         and type(CALLBACK_MANAGER.FireCallbacks) == "function",
         "ESO callback manager APIs are unavailable")
     assert(type(GetUnitName) == "function" and type(ZO_PreHook) == "function"
+        and type(ZO_PostHookHandler) == "function"
         and type(AcceptOfferedQuest) == "function" and type(AcceptSharedQuest) == "function"
         and type(GetOfferedQuestShareInfo) == "function" and type(GetOfferedQuestInfo) == "function"
         and type(GetChatterOption) == "function" and type(GetChatterFarewell) == "function"
@@ -458,7 +480,6 @@ function this.AddAlways(name)
     local list = this.GetSelectedAutoRefuseList()
     if this.ContainsName(name, list) then return false end
     list[#list + 1] = name
-    this.GetSelectedProfile().talkNormally[name] = nil
     this.Settings.RefreshCopySources()
     this.Settings.Refresh()
     return true
@@ -470,7 +491,6 @@ function this.RemoveAlways(name)
     for index = #list, 1, -1 do
         if list[index] == name then
             table.remove(list, index)
-            this.GetSelectedProfile().talkNormally[name] = nil
             this.Settings.RefreshCopySources()
             this.Settings.Refresh()
             return true
@@ -479,10 +499,12 @@ function this.RemoveAlways(name)
     return false
 end
 
-function this.SetSkipConversation(name, skip)
+-- The setting belongs to the givers, so it covers every quest of theirs, also those that are listed or learned later.
+function this.SetSkipConversation(givers, skip)
     assert(type(skip) == "boolean", "Skip conversation must be a boolean")
-    assert(this.ContainsName(name, this.GetSelectedAutoRefuseList()), "Skip conversation needs a quest on the list")
-    this.GetSelectedProfile().talkNormally[name] = not skip and true or nil
+    assert(#givers > 0, "Skip conversation needs a known quest giver")
+    local talkNormally = this.GetSelectedProfile().talkNormally
+    for _, giver in ipairs(givers) do talkNormally[giver] = not skip and true or nil end
     this.Settings.Refresh()
 end
 
@@ -506,6 +528,11 @@ end
 function this.SetPauseKey(key)
     assert(PAUSE_KEYS[key], "Unknown Hold to pause QuestBlocker key")
     this.state.accountWide.pauseKey = key
+end
+
+function this.SetSectionOpen(section, isOpen)
+    assert(type(isOpen) == "boolean", "Settings expander state must be a boolean")
+    this.state.accountWide.closedSections[section] = not isOpen and true or nil
 end
 
 -- destination is the selected Auto-Refuse list. It identifies the profile, as the game wraps the profiles themselves.

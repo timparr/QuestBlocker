@@ -45,9 +45,9 @@ local function TestSkippedGivers()
     local account = {
         enabled = true,
         autoRefuse = { "Ticked", "Unticked" },
-        talkNormally = { Unticked = true },
+        talkNormally = { Both = true, Former = true },
         skipAllDialog = "none",
-        questGivers = { Ticked = { "One", "Both" }, Unticked = { "Both" }, Unlisted = { "Other" } },
+        questGivers = { Ticked = { "One", "Both" }, Unticked = { "Both" }, Unlisted = { "Other", "Former" } },
     }
     local character = { useAccountWideList = true, autoRefuse = {}, talkNormally = {}, skipAllDialog = "all" }
     local function Skips(speaker, isPvp)
@@ -57,7 +57,7 @@ local function TestSkippedGivers()
     account.skipAllDialog = "pvp"
     assert(Skips("Other", true) and not Skips("Other", false) and not Skips("Both", true))
     account.skipAllDialog = "all"
-    assert(Skips("Other", false) and Skips(nil, false) and not Skips("Both", false))
+    assert(Skips("Other", false) and Skips(nil, false) and not Skips("Both", false) and not Skips("Former", false))
     character.useAccountWideList = false
     assert(Skips("Both", false))
     account.enabled = false
@@ -107,17 +107,18 @@ local function TestSkippedBooks()
 end
 
 local function TestAutoRefuseRows()
-    local profile = { autoRefuse = { "D", "A", "B", "E" }, talkNormally = { D = true } }
+    local profile = { autoRefuse = { "D", "A", "B", "E" }, talkNormally = { Two = true } }
     local questGivers = { A = { "Two", "One" }, B = { "Two" }, D = { "Two" }, Unlisted = { "Zed" } }
     local function Rows(sort)
         local parts = {}
         for _, row in ipairs(this.Settings.BuildListRows(profile, questGivers, sort)) do
-            parts[#parts + 1] = row.heading and ("[" .. row.heading .. "]") or row.questName
+            parts[#parts + 1] = row.heading and ("[" .. row.heading .. "]")
+                or (row.questName .. ":" .. table.concat(row.givers, "+"))
         end
         return table.concat(parts, " ")
     end
-    assert(Rows("name") == "A B D E")
-    assert(Rows("giver") == "[ONE] A [TWO  (not skipped)] A B D [QUEST GIVER NOT KNOWN YET] E")
+    assert(Rows("name") == "A:Two+One B:Two D:Two E:")
+    assert(Rows("giver") == "[ONE] A:One [TWO  (not skipped)] A:Two B:Two D:Two [QUEST GIVER NOT KNOWN YET] E:")
 end
 
 function this.GetReleaseTests()

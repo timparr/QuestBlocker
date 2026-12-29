@@ -2,7 +2,14 @@ local this = QuestBlocker
 local settings = this.Settings
 
 local PANEL_ID = "QuestBlockerSettingsPanel"
-local MESSAGE_SECTION = "QuestBlocker_MessageSection"
+-- The expanders, by the name that remembers whether each is closed.
+local SECTIONS = {
+    account = "QuestBlocker_AccountSection",
+    messages = "QuestBlocker_MessageSection",
+    character = "QuestBlocker_CharacterSection",
+    current = "QuestBlocker_CurrentSection",
+    auto = "QuestBlocker_AutoSection",
+}
 local CURRENT_LIST_CONTROL = "QuestBlocker_CurrentQuestList"
 local AUTO_LIST_CONTROL = "QuestBlocker_AutoRefuseList"
 local COPY_SOURCE_CONTROL = "QuestBlocker_ProfileCopySource"
@@ -30,15 +37,17 @@ local function CreateActionButton(parent, label, width, offsetX, callback)
     return button
 end
 
--- The rows of the Auto-Refuse list: { questName } for a quest, or { heading } for a giver. A quest with several givers
--- has a row under each.
+-- The rows of the Auto-Refuse list: { heading } for a giver, or { questName, givers } for a quest. A quest with several
+-- givers has a row under each. givers holds whoever the row's Skip conversation is for.
 function settings.BuildListRows(profile, questGivers, sort)
     local names = {}
     for index, name in ipairs(profile.autoRefuse) do names[index] = name end
     table.sort(names)
     local rows = {}
     if sort == "name" then
-        for _, name in ipairs(names) do rows[#rows + 1] = { questName = name } end
+        for _, name in ipairs(names) do
+            rows[#rows + 1] = { questName = name, givers = questGivers[name] or {} }
+        end
         return rows
     end
     local givers, questsByGiver, unknown = {}, {}, {}
@@ -54,32 +63,49 @@ function settings.BuildListRows(profile, questGivers, sort)
         if #questGiverNames == 0 then unknown[#unknown + 1] = name end
     end
     table.sort(givers)
-    local function AddGroup(heading, quests)
+    local function AddGroup(heading, quests, rowGivers)
         rows[#rows + 1] = { heading = heading }
-        for _, name in ipairs(quests) do rows[#rows + 1] = { questName = name, isGrouped = true } end
+        for _, name in ipairs(quests) do
+            rows[#rows + 1] = { questName = name, givers = rowGivers, isGrouped = true }
+        end
     end
     for _, giver in ipairs(givers) do
-        local isTalkedTo = this.Conversations.GetGiverRule(giver, profile, questGivers) == "talk"
-        AddGroup(zo_strupper(zo_strformat("<<1>>", giver)) .. (isTalkedTo and "  (not skipped)" or ""),
-            questsByGiver[giver])
+        AddGroup(zo_strupper(zo_strformat("<<1>>", giver))
+            .. (profile.talkNormally[giver] and "  (not skipped)" or ""), questsByGiver[giver], { giver })
     end
-    if #unknown > 0 then AddGroup("QUEST GIVER NOT KNOWN YET", unknown) end
+    if #unknown > 0 then AddGroup("QUEST GIVER NOT KNOWN YET", unknown, {}) end
     return rows
 end
 
-local function GetSkipConversationTooltip(questName)
-    local text = "Skip the conversation with whoever gives this quest. If any of a giver's quests is unticked, you "
-        .. "talk to them normally."
-    if #(this.state.accountWide.questGivers[questName] or {}) == 0 then
-        text = text .. "\n\nThe giver isn't known yet. Pick the quest up once more and QuestBlocker will remember them. "
-            .. "Until then, Skip all dialog still skips them, even if this is unticked."
+local function GetSkipConversationTooltip(givers)
+    if #givers == 0 then
+        return "The quest giver isn't known yet. Pick the quest up once more and QuestBlocker will remember them. "
+            .. "Until then, only Skip all dialog skips them."
     end
-    return text
+    return "Skip the conversation with the quest giver. This covers all of their quests. Untick it to talk to them "
+        .. "normally."
+end
+
+-- Ticked unless one of the givers is talked to normally.
+local function IsSkipConversationTicked(givers)
+    local talkNormally = this.GetSelectedProfile().talkNormally
+    for _, giver in ipairs(givers) do
+        if talkNormally[giver] then return false end
+    end
+    return true
+end
+
+local function RefreshSkipConversation(row, givers)
+    row.givers = givers
+    local isKnown = #givers > 0
+    ZO_CheckButton_SetCheckState(row.skipConversation, IsSkipConversationTicked(givers))
+    ZO_CheckButton_SetEnableState(row.skipConversation, isKnown)
+    row.skipConversationLabel:SetColor((isKnown and ZO_SELECTED_TEXT or ZO_DISABLED_TEXT):UnpackRGBA())
 end
 
 local function CreateSkipConversation(row)
     local tick = WINDOW_MANAGER:CreateControlFromVirtual(nil, row, "ZO_CheckButton")
-    ZO_CheckButton_SetToggleFunction(tick, function(_, isTicked) this.SetSkipConversation(row.questName, isTicked) end)
+    ZO_CheckButton_SetToggleFunction(tick, function(_, isTicked) this.SetSkipConversation(row.givers, isTicked) end)
     local label = WINDOW_MANAGER:CreateControl(nil, row, CT_LABEL)
     label:SetFont("ZoFontGame")
     label:SetText("Skip conversation")
@@ -90,7 +116,7 @@ local function CreateSkipConversation(row)
     end)
     for _, control in ipairs({ tick, label }) do
         control:SetHandler("OnMouseEnter", function()
-            ZO_Tooltips_ShowTextTooltip(tick, TOP, GetSkipConversationTooltip(row.questName))
+            ZO_Tooltips_ShowTextTooltip(tick, TOP, GetSkipConversationTooltip(row.givers))
         end)
         control:SetHandler("OnMouseExit", ZO_Tooltips_HideTextTooltip)
     end
@@ -180,8 +206,7 @@ local function RefreshListControl(control, kind)
         if kind == "current" then
             row.dropAlways:SetEnabled(not this.ContainsName(entry.name, this.GetSelectedAutoRefuseList()))
         elseif entry.heading == nil then
-            ZO_CheckButton_SetCheckState(row.skipConversation,
-                not this.GetSelectedProfile().talkNormally[entry.questName])
+            RefreshSkipConversation(row, entry.givers)
         end
     end
     for index = #entries + 1, #control.rows do
@@ -256,17 +281,24 @@ local function BuildMessageControls()
     return controls
 end
 
-local function OpenSectionsWhenCreated(panel)
-    if panel ~= settings.panel then return end
-    CALLBACK_MANAGER:UnregisterCallback("LAM-PanelControlsCreated", OpenSectionsWhenCreated)
-    for _, name in ipairs({ MESSAGE_SECTION, "QuestBlocker_CurrentSection", "QuestBlocker_AutoSection" }) do
-        local section = _G[name]
-        assert(section ~= nil, "QuestBlocker settings expander was not created: " .. name)
-        if not section.open then
-            section.open = true
-            section.animation:PlayFromStart()
-        end
+-- LibAddonMenu creates every expander closed, and doesn't say when the player opens or closes one.
+local function RestoreSection(key, controlName)
+    local section = _G[controlName]
+    assert(section ~= nil, "QuestBlocker settings expander was not created: " .. controlName)
+    if not section.open and not this.state.accountWide.closedSections[key] then
+        section.open = true
+        section.animation:PlayFromStart()
     end
+    -- The title and the strip along the bottom both open and close it.
+    for _, toggle in ipairs({ section.label, section.btmToggle }) do
+        ZO_PostHookHandler(toggle, "OnMouseUp", function() this.SetSectionOpen(key, section.open) end)
+    end
+end
+
+local function OnPanelControlsCreated(panel)
+    if panel ~= settings.panel then return end
+    CALLBACK_MANAGER:UnregisterCallback("LAM-PanelControlsCreated", OnPanelControlsCreated)
+    for key, controlName in pairs(SECTIONS) do RestoreSection(key, controlName) end
     assert(_G[COPY_SOURCE_CONTROL] ~= nil and type(_G[COPY_SOURCE_CONTROL].UpdateChoices) == "function",
         "QuestBlocker profile-copy dropdown was not created")
     local copyButton = _G[COPY_BUTTON_CONTROL]
@@ -327,7 +359,7 @@ function settings.Initialize()
         registerForRefresh = true,
     })
     assert(settings.panel ~= nil, "LibAddonMenu did not create the QuestBlocker settings panel")
-    CALLBACK_MANAGER:RegisterCallback("LAM-PanelControlsCreated", OpenSectionsWhenCreated)
+    CALLBACK_MANAGER:RegisterCallback("LAM-PanelControlsCreated", OnPanelControlsCreated)
     CALLBACK_MANAGER:RegisterCallback("LAM-PanelOpened", function(panel)
         if panel == settings.panel then this.RefreshActiveQuests() end
     end)
@@ -335,89 +367,96 @@ function settings.Initialize()
     local copyLabels, copyKeys = GetCopyChoices()
     local controls = {
         {
-            type = "header",
+            type = "submenu",
             name = "Account-wide options",
-        },
-        {
-            type = "checkbox",
-            name = "Currently enabled",
-            getFunc = function() return this.state.accountWide.enabled end,
-            setFunc = function(value) this.SetEnabled(value) end,
-        },
-        {
-            type = "dropdown",
-            name = "Hold to pause QuestBlocker",
-            tooltip = "Hold this key as you start talking to someone, open a book or pick up a quest. The "
-                .. "conversation or book opens normally, and the quest is kept even if it is on your list.",
-            choices = { "Shift", "Ctrl", "Alt", "None" },
-            choicesValues = { "shift", "ctrl", "alt", "none" },
-            getFunc = function() return this.state.accountWide.pauseKey end,
-            setFunc = function(value) this.SetPauseKey(value) end,
+            reference = SECTIONS.account,
+            controls = {
+                {
+                    type = "checkbox",
+                    name = "Currently enabled",
+                    getFunc = function() return this.state.accountWide.enabled end,
+                    setFunc = function(value) this.SetEnabled(value) end,
+                },
+                {
+                    type = "dropdown",
+                    name = "Hold to pause QuestBlocker",
+                    tooltip = "Hold this key as you start talking to someone, open a book or pick up a quest. The "
+                        .. "conversation or book opens normally, and the quest is kept even if it is on your list.",
+                    choices = { "Shift", "Ctrl", "Alt", "None" },
+                    choicesValues = { "shift", "ctrl", "alt", "none" },
+                    getFunc = function() return this.state.accountWide.pauseKey end,
+                    setFunc = function(value) this.SetPauseKey(value) end,
+                },
+            },
         },
         {
             type = "submenu",
             name = "Messages",
-            reference = MESSAGE_SECTION,
+            reference = SECTIONS.messages,
             controls = BuildMessageControls(),
         },
         {
-            type = "header",
+            type = "submenu",
             name = "Per-character options",
-        },
-        {
-            type = "checkbox",
-            name = function()
-                return "Use shared settings rather than " .. GetUnitName("player") .. "'s own"
-            end,
-            tooltip = "Covers the Auto-Refuse list, its Skip conversation ticks, Skip all dialog and Skip books. When "
-                .. "off, this character uses its own.",
-            getFunc = function() return this.state.character.useAccountWideList end,
-            setFunc = function(value) this.SetUseAccountWideList(value) end,
-        },
-        {
-            type = "dropdown",
-            name = "Copy from",
-            choices = copyLabels,
-            choicesValues = copyKeys,
-            reference = COPY_SOURCE_CONTROL,
-            width = "half",
-            getFunc = function() return copySourceKey end,
-            setFunc = function(value) copySourceKey = value end,
-        },
-        {
-            type = "button",
-            name = "Go",
-            width = "half",
-            reference = COPY_BUTTON_CONTROL,
-            disabled = function() return copySourceKey == nil end,
-            func = ShowCopyConfirmation,
-        },
-        {
-            type = "dropdown",
-            name = "Skip all dialog",
-            tooltip = "Skip every conversation, whether or not the quest giver is on your list. PvP only means "
-                .. "Cyrodiil and Imperial City. With None, only the givers of quests on your list are skipped.",
-            choices = { "PvP only", "All", "None" },
-            choicesValues = { "pvp", "all", "none" },
-            getFunc = function() return this.GetSelectedProfile().skipAllDialog end,
-            setFunc = function(value) this.SetSkipAllDialog(value) end,
-        },
-        {
-            type = "dropdown",
-            name = "Skip books",
-            tooltip = "Close books, notes and letters as soon as you open them in the world. All except quest books "
-                .. "still shows those that start a quest or move one on. You can read collected books in the Lore "
-                .. "Library. To read one straight away, hold the \"Hold to pause QuestBlocker\" key (Shift by "
-                .. "default) as you open it.",
-            choices = { "All", "None", "All except quest books" },
-            choicesValues = { "all", "none", "notQuest" },
-            getFunc = function() return this.GetSelectedProfile().skipBooks end,
-            setFunc = function(value) this.SetSkipBooks(value) end,
+            reference = SECTIONS.character,
+            controls = {
+                {
+                    type = "checkbox",
+                    name = function()
+                        return "Use shared settings rather than " .. GetUnitName("player") .. "'s own"
+                    end,
+                    tooltip = "Covers the Auto-Refuse list, its Skip conversation ticks, Skip all dialog and Skip books. "
+                        .. "When off, this character uses its own.",
+                    getFunc = function() return this.state.character.useAccountWideList end,
+                    setFunc = function(value) this.SetUseAccountWideList(value) end,
+                },
+                {
+                    type = "dropdown",
+                    name = "Copy from",
+                    choices = copyLabels,
+                    choicesValues = copyKeys,
+                    reference = COPY_SOURCE_CONTROL,
+                    width = "half",
+                    getFunc = function() return copySourceKey end,
+                    setFunc = function(value) copySourceKey = value end,
+                },
+                {
+                    type = "button",
+                    name = "Go",
+                    width = "half",
+                    reference = COPY_BUTTON_CONTROL,
+                    disabled = function() return copySourceKey == nil end,
+                    func = ShowCopyConfirmation,
+                },
+                {
+                    type = "dropdown",
+                    name = "Skip all dialog",
+                    tooltip = "Skip every conversation, whether or not the quest giver is on your list. PvP only means "
+                        .. "Cyrodiil and Imperial City. With None, only the givers of quests on your list are skipped. "
+                        .. "A quest giver whose Skip conversation you have unticked still isn't skipped.",
+                    choices = { "PvP only", "All", "None" },
+                    choicesValues = { "pvp", "all", "none" },
+                    getFunc = function() return this.GetSelectedProfile().skipAllDialog end,
+                    setFunc = function(value) this.SetSkipAllDialog(value) end,
+                },
+                {
+                    type = "dropdown",
+                    name = "Skip books",
+                    tooltip = "Close books, notes and letters as soon as you open them in the world. All except quest books "
+                        .. "still shows those that start a quest or move one on. You can read collected books in the Lore "
+                        .. "Library. To read one straight away, hold the \"Hold to pause QuestBlocker\" key (Shift by "
+                        .. "default) as you open it.",
+                    choices = { "All", "None", "All except quest books" },
+                    choicesValues = { "all", "none", "notQuest" },
+                    getFunc = function() return this.GetSelectedProfile().skipBooks end,
+                    setFunc = function(value) this.SetSkipBooks(value) end,
+                },
+            },
         },
         {
             type = "submenu",
             name = "Current quests",
-            reference = "QuestBlocker_CurrentSection",
+            reference = SECTIONS.current,
             controls = {
                 {
                     type = "custom",
@@ -432,7 +471,7 @@ function settings.Initialize()
         {
             type = "submenu",
             name = "Auto-Refuse list",
-            reference = "QuestBlocker_AutoSection",
+            reference = SECTIONS.auto,
             controls = {
                 {
                     type = "dropdown",

@@ -81,25 +81,22 @@ local function OnAcceptSharedQuest(questId)
     this.state.acceptedShare = GetOfferedQuestShareInfo(questId)
 end
 
--- "talk" when a quest of theirs on the profile's list is unticked, "skip" when all of them are ticked, and nil when
--- none of their quests is on it.
-function conversations.GetGiverRule(giver, profile, questGivers)
-    local rule
+-- Whether one of the giver's quests is on the profile's list.
+local function IsGiverListed(giver, profile, questGivers)
     for _, questName in ipairs(profile.autoRefuse) do
         local givers = questGivers[questName]
-        if givers ~= nil and this.ContainsName(giver, givers) then
-            if profile.talkNormally[questName] then return "talk" end
-            rule = "skip"
-        end
+        if givers ~= nil and this.ContainsName(giver, givers) then return true end
     end
-    return rule
+    return false
 end
 
 function conversations.ShouldSkip(speaker, account, character, isPvp)
     if not account.enabled then return false end
     local profile = this.SelectProfile(account, character)
-    local rule = speaker and conversations.GetGiverRule(speaker, profile, account.questGivers)
-    if rule ~= nil then return rule == "skip" end
+    if speaker ~= nil then
+        if profile.talkNormally[speaker] then return false end
+        if IsGiverListed(speaker, profile, account.questGivers) then return true end
+    end
     return profile.skipAllDialog == "all" or (profile.skipAllDialog == "pvp" and isPvp)
 end
 
