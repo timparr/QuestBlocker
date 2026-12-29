@@ -345,6 +345,16 @@ function settings.Initialize()
             setFunc = function(value) this.SetEnabled(value) end,
         },
         {
+            type = "dropdown",
+            name = "Hold to talk normally",
+            tooltip = "Hold this key as you start talking to someone to have a normal conversation and keep any quest "
+                .. "you pick up, even one on your list.",
+            choices = { "Shift", "Ctrl", "Alt", "None" },
+            choicesValues = { "shift", "ctrl", "alt", "none" },
+            getFunc = function() return this.state.accountWide.talkNormallyKey end,
+            setFunc = function(value) this.SetTalkNormallyKey(value) end,
+        },
+        {
             type = "submenu",
             name = "Messages",
             reference = MESSAGE_SECTION,

@@ -24,6 +24,7 @@ local ACCOUNT_DEFAULTS = {
     skipAllDialog = "none",
     questGivers = {},
     listSort = "name",
+    talkNormallyKey = "shift",
 }
 local CHARACTER_DEFAULTS = {
     useAccountWideList = true,
@@ -35,6 +36,7 @@ local CHARACTER_DEFAULTS = {
 local SWITCHED_FIELDS = { "autoRefuse", "talkNormally", "skipAllDialog" }
 local SKIP_ALL_DIALOG_MODES = { none = true, pvp = true, all = true }
 local LIST_SORTS = { name = true, giver = true }
+local TALK_NORMALLY_KEYS = { shift = true, ctrl = true, alt = true, none = true }
 local MESSAGE_CATEGORIES = {
     enabledChanged = true,
     questDrop = true,
@@ -99,6 +101,8 @@ local function ValidateProfile(profile, isAccountWide, context)
         assert(profile.useAccountWideList == nil,
             context .. " contains a character-only list setting")
         assert(profile.listSort == nil or LIST_SORTS[profile.listSort], context .. ".listSort is unknown")
+        assert(profile.talkNormallyKey == nil or TALK_NORMALLY_KEYS[profile.talkNormallyKey],
+            context .. ".talkNormallyKey is unknown")
         if profile.questGivers ~= nil then
             ValidateQuestGivers(profile.questGivers, context .. ".questGivers")
         end
@@ -120,7 +124,7 @@ local function ValidateProfile(profile, isAccountWide, context)
         end
     else
         assert(profile.enabled == nil and profile.messages == nil
-            and profile.questGivers == nil and profile.listSort == nil,
+            and profile.questGivers == nil and profile.listSort == nil and profile.talkNormallyKey == nil,
             context .. " contains account-wide settings")
         assert(profile.useAccountWideList == nil or type(profile.useAccountWideList) == "boolean",
             context .. ".useAccountWideList must be a boolean")
@@ -147,6 +151,7 @@ local function NormalizeProfile(profile, isAccountWide)
         end
         if profile.questGivers == nil then profile.questGivers = {} end
         if profile.listSort == nil then profile.listSort = ACCOUNT_DEFAULTS.listSort end
+        if profile.talkNormallyKey == nil then profile.talkNormallyKey = ACCOUNT_DEFAULTS.talkNormallyKey end
     else
         if profile.useAccountWideList == nil then
             profile.useAccountWideList = CHARACTER_DEFAULTS.useAccountWideList
@@ -300,7 +305,9 @@ local function ValidateDependencies()
         and type(SelectChatterOption) == "function" and type(ResetChatter) == "function"
         and type(CompleteQuest) == "function" and type(EndInteraction) == "function"
         and type(GetInteractionType) == "function" and type(IsUnderArrest) == "function"
-        and type(IsInCyrodiil) == "function" and type(IsInImperialCity) == "function",
+        and type(IsInCyrodiil) == "function" and type(IsInImperialCity) == "function"
+        and type(IsShiftKeyDown) == "function" and type(IsControlKeyDown) == "function"
+        and type(IsAltKeyDown) == "function",
         "Required ESO conversation APIs are unavailable")
     assert(type(IsValidQuestIndex) == "function" and type(GetJournalQuestName) == "function"
         and type(MAX_JOURNAL_QUESTS) == "number" and MAX_JOURNAL_QUESTS > 0
@@ -479,6 +486,11 @@ function this.SetListSort(sort)
     this.Settings.Refresh()
 end
 
+function this.SetTalkNormallyKey(key)
+    assert(TALK_NORMALLY_KEYS[key], "Unknown Hold to talk normally key")
+    this.state.accountWide.talkNormallyKey = key
+end
+
 -- destination is the selected Auto-Refuse list. It identifies the profile, as the game wraps the profiles themselves.
 function this.CopyProfile(sourceKey, destination)
     local source = this.ValidateCopySource(sourceKey, destination)
@@ -533,7 +545,8 @@ function this.HandleQuestAdded(_, journalIndex, eventQuestName)
     end
     this.Conversations.OnJournalChanged()
     this.Conversations.LearnGiver(journalName)
-    if this.ShouldAutoRefuse(journalName, this.state.accountWide, this.state.character) then
+    if this.ShouldAutoRefuse(journalName, this.state.accountWide, this.state.character)
+        and not this.Conversations.IsKeepingQuests() then
         if this.state.conversation ~= nil then
             this.state.pendingDrops[journalIndex] = journalName
         elseif not CanAbandonJournalQuest(journalIndex) then

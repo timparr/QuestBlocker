@@ -38,11 +38,23 @@ local function GetSpeaker()
     return name
 end
 
+-- Whether the key chosen in "Hold to talk normally" is down at this moment.
+function this.IsTalkNormallyKeyDown()
+    local key = this.state.accountWide.talkNormallyKey
+    if key == "shift" then return IsShiftKeyDown() end
+    if key == "ctrl" then return IsControlKeyDown() end
+    if key == "alt" then return IsAltKeyDown() end
+    return false
+end
+
 -- The interaction type can't tell when a conversation is over: a quest that ends the conversation is added just
 -- before EVENT_CHATTER_END, when the type is already INTERACTION_NONE. So the conversation is tracked here instead.
 local function GetConversation()
     if this.state.conversation == nil then
-        this.state.conversation = { speaker = GetSpeaker(), picked = {}, acceptedOffers = {} }
+        -- The key is read once, so that the player can let go of it when the conversation has started.
+        this.state.conversation = {
+            speaker = GetSpeaker(), picked = {}, acceptedOffers = {}, isKeyHeld = this.IsTalkNormallyKeyDown(),
+        }
         this.state.acceptedFrom = nil
     end
     return this.state.conversation
@@ -50,6 +62,12 @@ end
 
 function conversations.OnEnded()
     this.state.conversation = nil
+end
+
+-- Whether a listed quest that arrives now is kept: its conversation was started with the key held, or it is down now.
+function conversations.IsKeepingQuests()
+    local conversation = this.state.conversation
+    return (conversation ~= nil and conversation.isKeyHeld) or this.IsTalkNormallyKeyDown()
 end
 
 -- The game's own window and other addons all accept quests through these two functions. The speaker is read here
@@ -176,8 +194,9 @@ local function OnChatterBegin(_, choiceCount)
     -- Decided once: EVENT_CHATTER_BEGIN comes again after each quest in the same conversation.
     if conversation.isSkipped == nil then
         -- Closing the conversation while a guard is arresting the player would mean fleeing.
-        conversation.isSkipped = not IsUnderArrest() and conversations.ShouldSkip(conversation.speaker, this.state.accountWide,
-            this.state.character, IsInCyrodiil() or IsInImperialCity())
+        conversation.isSkipped = not conversation.isKeyHeld and not IsUnderArrest()
+            and conversations.ShouldSkip(conversation.speaker, this.state.accountWide, this.state.character,
+                IsInCyrodiil() or IsInImperialCity())
     end
     SkipPage(conversation, choiceCount)
 end
