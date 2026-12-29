@@ -20,11 +20,21 @@ local ACCOUNT_DEFAULTS = {
         error = { hud = true, chat = true },
     },
     autoRefuse = {},
+    talkNormally = {},
+    skipAllDialog = "none",
+    questGivers = {},
+    listSort = "name",
 }
 local CHARACTER_DEFAULTS = {
     useAccountWideList = true,
     autoRefuse = {},
+    talkNormally = {},
+    skipAllDialog = "none",
 }
+-- The settings that switch together between shared and per character, and that Copy from replaces together.
+local SWITCHED_FIELDS = { "autoRefuse", "talkNormally", "skipAllDialog" }
+local SKIP_ALL_DIALOG_MODES = { none = true, pvp = true, all = true }
+local LIST_SORTS = { name = true, giver = true }
 local MESSAGE_CATEGORIES = {
     enabledChanged = true,
     questDrop = true,
@@ -49,14 +59,29 @@ local function ValidateNameList(list, context)
     local count = 0
     for key, name in pairs(list) do
         assert(IsInteger(key) and key >= 1, context .. " must be a dense array")
-        assert(type(name) == "string" and name ~= "", context .. " contains an invalid quest name")
-        assert(not seen[name], context .. " contains a duplicate quest name")
+        assert(type(name) == "string" and name ~= "", context .. " contains an invalid name")
+        assert(not seen[name], context .. " contains a duplicate name")
         seen[name] = true
         count = count + 1
     end
     assert(count == #list, context .. " must be a dense array")
     for index = 1, #list do
         assert(list[index] ~= nil, context .. " must be a dense array")
+    end
+end
+
+local function ValidateTalkNormally(talkNormally, context)
+    assert(type(talkNormally) == "table", context .. " must be a table")
+    for name, value in pairs(talkNormally) do
+        assert(type(name) == "string" and name ~= "" and value == true, context .. " contains an invalid entry")
+    end
+end
+
+local function ValidateQuestGivers(questGivers, context)
+    assert(type(questGivers) == "table", context .. " must be a table")
+    for questName, givers in pairs(questGivers) do
+        assert(type(questName) == "string" and questName ~= "", context .. " contains an invalid quest name")
+        ValidateNameList(givers, context .. "." .. questName)
     end
 end
 
@@ -73,6 +98,10 @@ local function ValidateProfile(profile, isAccountWide, context)
             context .. ".enabled must be a boolean")
         assert(profile.useAccountWideList == nil,
             context .. " contains a character-only list setting")
+        assert(profile.listSort == nil or LIST_SORTS[profile.listSort], context .. ".listSort is unknown")
+        if profile.questGivers ~= nil then
+            ValidateQuestGivers(profile.questGivers, context .. ".questGivers")
+        end
         if profile.messages ~= nil then
             assert(type(profile.messages) == "table", context .. ".messages must be a table")
             for category, destinations in pairs(profile.messages) do
@@ -90,7 +119,8 @@ local function ValidateProfile(profile, isAccountWide, context)
             end
         end
     else
-        assert(profile.enabled == nil and profile.messages == nil,
+        assert(profile.enabled == nil and profile.messages == nil
+            and profile.questGivers == nil and profile.listSort == nil,
             context .. " contains account-wide settings")
         assert(profile.useAccountWideList == nil or type(profile.useAccountWideList) == "boolean",
             context .. ".useAccountWideList must be a boolean")
@@ -98,6 +128,11 @@ local function ValidateProfile(profile, isAccountWide, context)
     if profile.autoRefuse ~= nil then
         ValidateNameList(profile.autoRefuse, context .. ".autoRefuse")
     end
+    if profile.talkNormally ~= nil then
+        ValidateTalkNormally(profile.talkNormally, context .. ".talkNormally")
+    end
+    assert(profile.skipAllDialog == nil or SKIP_ALL_DIALOG_MODES[profile.skipAllDialog],
+        context .. ".skipAllDialog is unknown")
 end
 
 local function NormalizeProfile(profile, isAccountWide)
@@ -110,12 +145,16 @@ local function NormalizeProfile(profile, isAccountWide)
             if destinations.hud == nil then destinations.hud = defaults.hud end
             if destinations.chat == nil then destinations.chat = defaults.chat end
         end
+        if profile.questGivers == nil then profile.questGivers = {} end
+        if profile.listSort == nil then profile.listSort = ACCOUNT_DEFAULTS.listSort end
     else
         if profile.useAccountWideList == nil then
             profile.useAccountWideList = CHARACTER_DEFAULTS.useAccountWideList
         end
     end
     if profile.autoRefuse == nil then profile.autoRefuse = {} end
+    if profile.talkNormally == nil then profile.talkNormally = {} end
+    if profile.skipAllDialog == nil then profile.skipAllDialog = "none" end
 end
 
 local function ValidateSavedVariablesRoot(root)
@@ -285,17 +324,21 @@ function this.ContainsName(name, list)
     return false
 end
 
-local function SelectAutoRefuseList(account, character)
-    if character.useAccountWideList then return account.autoRefuse end
-    return character.autoRefuse
+function this.SelectProfile(account, character)
+    if character.useAccountWideList then return account end
+    return character
+end
+
+function this.GetSelectedProfile()
+    return this.SelectProfile(this.state.accountWide, this.state.character)
 end
 
 function this.GetSelectedAutoRefuseList()
-    return SelectAutoRefuseList(this.state.accountWide, this.state.character)
+    return this.GetSelectedProfile().autoRefuse
 end
 
 function this.ShouldAutoRefuse(name, account, character)
-    return account.enabled and this.ContainsName(name, SelectAutoRefuseList(account, character))
+    return account.enabled and this.ContainsName(name, this.SelectProfile(account, character).autoRefuse)
 end
 
 function this.GetSavedAccountProfiles()
@@ -388,6 +431,7 @@ function this.AddAlways(name)
     local list = this.GetSelectedAutoRefuseList()
     if this.ContainsName(name, list) then return false end
     list[#list + 1] = name
+    this.GetSelectedProfile().talkNormally[name] = nil
     this.Settings.RefreshCopySources()
     this.Settings.Refresh()
     return true
@@ -399,6 +443,7 @@ function this.RemoveAlways(name)
     for index = #list, 1, -1 do
         if list[index] == name then
             table.remove(list, index)
+            this.GetSelectedProfile().talkNormally[name] = nil
             this.Settings.RefreshCopySources()
             this.Settings.Refresh()
             return true
@@ -407,16 +452,32 @@ function this.RemoveAlways(name)
     return false
 end
 
-function this.CopyAutoRefuseList(sourceKey, destination)
+function this.SetSkipTalking(name, skip)
+    assert(type(skip) == "boolean", "Skip talking must be a boolean")
+    assert(this.ContainsName(name, this.GetSelectedAutoRefuseList()), "Skip talking needs a quest on the list")
+    this.GetSelectedProfile().talkNormally[name] = not skip and true or nil
+    this.Settings.Refresh()
+end
+
+function this.SetSkipAllDialog(mode)
+    assert(SKIP_ALL_DIALOG_MODES[mode], "Unknown Skip all dialog setting")
+    this.GetSelectedProfile().skipAllDialog = mode
+end
+
+function this.SetListSort(sort)
+    assert(LIST_SORTS[sort], "Unknown Auto-Refuse list order")
+    this.state.accountWide.listSort = sort
+    this.Settings.Refresh()
+end
+
+-- destination is the selected Auto-Refuse list. It identifies the profile, as the game wraps the profiles themselves.
+function this.CopyProfile(sourceKey, destination)
     local source = this.ValidateCopySource(sourceKey, destination)
     if source == nil then return false end
-    local copy = {}
-    for index = 1, #source.autoRefuse do copy[index] = source.autoRefuse[index] end
-    destination = copy
-    if this.state.character.useAccountWideList then
-        this.state.accountWide.autoRefuse = destination
-    else
-        this.state.character.autoRefuse = destination
+    local profile = this.GetSelectedProfile()
+    for _, field in ipairs(SWITCHED_FIELDS) do
+        local value = source[field]
+        profile[field] = type(value) == "table" and ZO_DeepTableCopy(value) or value
     end
     this.Settings.RefreshCopySources()
     this.Settings.Refresh()

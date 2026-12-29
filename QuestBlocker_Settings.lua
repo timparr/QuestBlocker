@@ -211,7 +211,7 @@ local function RegisterCopyDialog()
             {
                 text = "Replace",
                 callback = function(dialog)
-                    this.CopyAutoRefuseList(dialog.data.sourceKey, dialog.data.destination)
+                    this.CopyProfile(dialog.data.sourceKey, dialog.data.destination)
                 end,
             },
             { text = SI_DIALOG_CANCEL },
