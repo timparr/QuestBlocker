@@ -24,9 +24,10 @@ local ACCOUNT_DEFAULTS = {
     skipAllDialog = "none",
     skipBooks = "none",
     questGivers = {},
-    listSort = "name",
+    listSort = "giver",
     pauseKey = "shift",
     closedSections = {},
+    closedGivers = {},
 }
 local CHARACTER_DEFAULTS = {
     useAccountWideList = true,
@@ -76,7 +77,8 @@ local function ValidateNameList(list, context)
     end
 end
 
--- A set holds { name = true }: talkNormally the unticked givers, closedSections the closed settings expanders.
+-- A set holds { name = true }: talkNormally the unticked givers, closedSections the closed settings expanders, and
+-- closedGivers the closed givers in the Auto-Refuse list.
 local function ValidateNameSet(set, context)
     assert(type(set) == "table", context .. " must be a table")
     for name, value in pairs(set) do
@@ -114,6 +116,9 @@ local function ValidateProfile(profile, isAccountWide, context)
         if profile.closedSections ~= nil then
             ValidateNameSet(profile.closedSections, context .. ".closedSections")
         end
+        if profile.closedGivers ~= nil then
+            ValidateNameSet(profile.closedGivers, context .. ".closedGivers")
+        end
         if profile.messages ~= nil then
             assert(type(profile.messages) == "table", context .. ".messages must be a table")
             for category, destinations in pairs(profile.messages) do
@@ -133,7 +138,7 @@ local function ValidateProfile(profile, isAccountWide, context)
     else
         assert(profile.enabled == nil and profile.messages == nil
             and profile.questGivers == nil and profile.listSort == nil and profile.pauseKey == nil
-            and profile.closedSections == nil,
+            and profile.closedSections == nil and profile.closedGivers == nil,
             context .. " contains account-wide settings")
         assert(profile.useAccountWideList == nil or type(profile.useAccountWideList) == "boolean",
             context .. ".useAccountWideList must be a boolean")
@@ -163,6 +168,7 @@ local function NormalizeProfile(profile, isAccountWide)
         if profile.listSort == nil then profile.listSort = ACCOUNT_DEFAULTS.listSort end
         if profile.pauseKey == nil then profile.pauseKey = ACCOUNT_DEFAULTS.pauseKey end
         if profile.closedSections == nil then profile.closedSections = {} end
+        if profile.closedGivers == nil then profile.closedGivers = {} end
     else
         if profile.useAccountWideList == nil then
             profile.useAccountWideList = CHARACTER_DEFAULTS.useAccountWideList
@@ -533,6 +539,13 @@ end
 function this.SetSectionOpen(section, isOpen)
     assert(type(isOpen) == "boolean", "Settings expander state must be a boolean")
     this.state.accountWide.closedSections[section] = not isOpen and true or nil
+end
+
+function this.ToggleGiverOpen(giver)
+    assert(type(giver) == "string" and giver ~= "", "Quest giver must be non-empty")
+    local closedGivers = this.state.accountWide.closedGivers
+    closedGivers[giver] = not closedGivers[giver] and true or nil
+    this.Settings.Refresh()
 end
 
 -- destination is the selected Auto-Refuse list. It identifies the profile, as the game wraps the profiles themselves.

@@ -16,7 +16,10 @@ local COPY_SOURCE_CONTROL = "QuestBlocker_ProfileCopySource"
 local COPY_BUTTON_CONTROL = "QuestBlocker_ProfileCopyButton"
 local ROW_HEIGHT = 32
 local LIST_VIEWPORT_HEIGHT = 224
-local GROUPED_QUEST_INDENT = 16
+local HEADING_ARROW_SIZE = 20
+local GROUPED_QUEST_INDENT = 24
+-- The group of the quests with no known giver. No giver has this name.
+local UNKNOWN_GIVER = "$Unknown"
 local copySourceKey
 
 local function GetCopyChoices()
@@ -37,9 +40,10 @@ local function CreateActionButton(parent, label, width, offsetX, callback)
     return button
 end
 
--- The rows of the Auto-Refuse list: { heading } for a giver, or { questName, givers } for a quest. A quest with several
--- givers has a row under each. givers holds whoever the row's Skip conversation is for.
-function settings.BuildListRows(profile, questGivers, sort)
+-- The rows of the Auto-Refuse list. By name, each quest has a row { questName, givers }. By giver, each giver has a row
+-- { heading, group, isClosed, givers }, and below it, unless it is closed, a row { questName } for each quest. A quest with
+-- several givers has a row under each. A row with givers has a Skip conversation tick, which is for those givers.
+function settings.BuildListRows(profile, questGivers, sort, closedGivers)
     local names = {}
     for index, name in ipairs(profile.autoRefuse) do names[index] = name end
     table.sort(names)
@@ -63,17 +67,21 @@ function settings.BuildListRows(profile, questGivers, sort)
         if #questGiverNames == 0 then unknown[#unknown + 1] = name end
     end
     table.sort(givers)
-    local function AddGroup(heading, quests, rowGivers)
-        rows[#rows + 1] = { heading = heading }
-        for _, name in ipairs(quests) do
-            rows[#rows + 1] = { questName = name, givers = rowGivers, isGrouped = true }
-        end
+    local function AddGroup(group, title, quests, rowGivers)
+        local isClosed = closedGivers[group] == true
+        rows[#rows + 1] = {
+            heading = title .. " (" .. #quests .. ")",
+            group = group,
+            isClosed = isClosed,
+            givers = rowGivers,
+        }
+        if isClosed then return end
+        for _, name in ipairs(quests) do rows[#rows + 1] = { questName = name } end
     end
     for _, giver in ipairs(givers) do
-        AddGroup(zo_strupper(zo_strformat("<<1>>", giver))
-            .. (profile.talkNormally[giver] and "  (not skipped)" or ""), questsByGiver[giver], { giver })
+        AddGroup(giver, zo_strupper(zo_strformat("<<1>>", giver)), questsByGiver[giver], { giver })
     end
-    if #unknown > 0 then AddGroup("QUEST GIVER NOT KNOWN YET", unknown, {}) end
+    if #unknown > 0 then AddGroup(UNKNOWN_GIVER, "QUEST GIVER NOT KNOWN YET", unknown, {}) end
     return rows
 end
 
@@ -123,6 +131,21 @@ local function CreateSkipConversation(row)
     row.skipConversation, row.skipConversationLabel = tick, label
 end
 
+-- A giver's heading opens and closes on a click anywhere on its arrow or name.
+local function CreateHeadingArrow(row)
+    row.arrow = WINDOW_MANAGER:CreateControl(nil, row, CT_TEXTURE)
+    row.arrow:SetDimensions(HEADING_ARROW_SIZE, HEADING_ARROW_SIZE)
+    row.arrow:SetAnchor(TOPLEFT, row, TOPLEFT, 2, 5)
+    row.arrow:SetMouseEnabled(true)
+    for _, control in ipairs({ row.arrow, row.nameLabel }) do
+        control:SetHandler("OnMouseUp", function(_, button, isInside)
+            if row.group ~= nil and isInside and button == MOUSE_BUTTON_INDEX_LEFT then
+                this.ToggleGiverOpen(row.group)
+            end
+        end)
+    end
+end
+
 local function CreateListRow(control, index, kind)
     local row = WINDOW_MANAGER:CreateControl(nil, control.scrollChild, CT_CONTROL)
     row:SetDimensions(control.scroll:GetWidth(), ROW_HEIGHT)
@@ -146,6 +169,7 @@ local function CreateListRow(control, index, kind)
             this.AddAlways(row.questName)
         end)
     else
+        CreateHeadingArrow(row)
         CreateSkipConversation(row)
         row.remove = CreateActionButton(row, "Remove", 92, control.scroll:GetWidth() - 98, function()
             this.RemoveAlways(row.questName)
@@ -157,15 +181,21 @@ end
 
 local function LayoutAutoRefuseRow(row, width, entry)
     local isHeading = entry.heading ~= nil
-    local indent = entry.isGrouped and GROUPED_QUEST_INDENT or 0
+    local hasTick = entry.givers ~= nil
+    -- Under a heading, a quest lines up with the giver's name.
+    local indent = (isHeading or not hasTick) and GROUPED_QUEST_INDENT or 0
     row.nameLabel:ClearAnchors()
     row.nameLabel:SetAnchor(TOPLEFT, row, TOPLEFT, 4 + indent, 4)
     row.nameLabel:SetFont(isHeading and "ZoFontGameBold" or "ZoFontGame")
-    row.nameLabel:SetDimensions(math.max(100, isHeading and width - 8 or width - 286 - indent), 24)
-    row.skipConversation:SetHidden(isHeading)
-    row.skipConversationLabel:SetHidden(isHeading)
+    row.nameLabel:SetDimensions(math.max(100, width - (hasTick and 286 or 110) - indent), 24)
+    row.arrow:SetHidden(not isHeading)
+    if isHeading then
+        row.arrow:SetTexture(entry.isClosed and "EsoUI/Art/Buttons/tree_closed_up.dds"
+            or "EsoUI/Art/Buttons/tree_open_up.dds")
+    end
+    row.skipConversation:SetHidden(not hasTick)
+    row.skipConversationLabel:SetHidden(not hasTick)
     row.remove:SetHidden(isHeading)
-    if isHeading then return end
     row.skipConversation:ClearAnchors()
     row.skipConversation:SetAnchor(TOPLEFT, row, TOPLEFT, width - 274, 8)
     row.remove:ClearAnchors()
@@ -192,7 +222,7 @@ local function RefreshListControl(control, kind)
         entries = this.state.activeQuests
     else
         entries = settings.BuildListRows(this.GetSelectedProfile(), this.state.accountWide.questGivers,
-            this.state.accountWide.listSort)
+            this.state.accountWide.listSort, this.state.accountWide.closedGivers)
     end
 
     for index, entry in ipairs(entries) do
@@ -200,12 +230,13 @@ local function RefreshListControl(control, kind)
         LayoutListRow(control, row, kind, entry)
         row.questName = kind == "current" and entry.name or entry.questName
         row.journalIndex = entry.journalIndex
+        row.group = entry.group
         row.fullText = entry.heading or row.questName
         row.nameLabel:SetText(row.fullText)
         row:SetHidden(false)
         if kind == "current" then
             row.dropAlways:SetEnabled(not this.ContainsName(entry.name, this.GetSelectedAutoRefuseList()))
-        elseif entry.heading == nil then
+        elseif entry.givers ~= nil then
             RefreshSkipConversation(row, entry.givers)
         end
     end

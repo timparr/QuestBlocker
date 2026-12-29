@@ -109,16 +109,20 @@ end
 local function TestAutoRefuseRows()
     local profile = { autoRefuse = { "D", "A", "B", "E" }, talkNormally = { Two = true } }
     local questGivers = { A = { "Two", "One" }, B = { "Two" }, D = { "Two" }, Unlisted = { "Zed" } }
+    local closedGivers = {}
     local function Rows(sort)
         local parts = {}
-        for _, row in ipairs(this.Settings.BuildListRows(profile, questGivers, sort)) do
-            parts[#parts + 1] = row.heading and ("[" .. row.heading .. "]")
-                or (row.questName .. ":" .. table.concat(row.givers, "+"))
+        for _, row in ipairs(this.Settings.BuildListRows(profile, questGivers, sort, closedGivers)) do
+            parts[#parts + 1] = (row.heading and ("[" .. row.heading .. "]") or row.questName)
+                .. (row.givers and (":" .. table.concat(row.givers, "+")) or "")
         end
         return table.concat(parts, " ")
     end
     assert(Rows("name") == "A:Two+One B:Two D:Two E:")
-    assert(Rows("giver") == "[ONE] A:One [TWO  (not skipped)] A:Two B:Two D:Two [QUEST GIVER NOT KNOWN YET] E:")
+    assert(Rows("giver") == "[ONE (1)]:One A [TWO (3)]:Two A B D [QUEST GIVER NOT KNOWN YET (1)]: E")
+    closedGivers.Two = true
+    assert(Rows("giver") == "[ONE (1)]:One A [TWO (3)]:Two [QUEST GIVER NOT KNOWN YET (1)]: E")
+    assert(Rows("name") == "A:Two+One B:Two D:Two E:")
 end
 
 function this.GetReleaseTests()
